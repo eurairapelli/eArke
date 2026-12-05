@@ -735,6 +735,12 @@ pub(super) static ROWS: &[Row] = &[
     )
     .holds(on_off!(folder_sizes)),
     Row::new(
+        (P::Browsing, G::Shown, 80),
+        "icon-style",
+        "settings.icon_style",
+        files::icon_style,
+    ),
+    Row::new(
         (P::Browsing, G::Clicking, 10),
         "single-click",
         "settings.single_click",

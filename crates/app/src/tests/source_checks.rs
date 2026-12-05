@@ -1791,8 +1791,8 @@ fn test_hooks(source: &str) -> Vec<(usize, String)> {
 const WINDOW_REFRESHES: &[(&str, usize, &str)] = &[
     (
         "follow_settings.rs",
-        2,
-        "the language, and Windows' names for file types: every text drawn can change",
+        3,
+        "the language, the file icon set, and Windows' names for file types: every text or icon drawn can change",
     ),
     (
         "workspace/pindrop.rs",

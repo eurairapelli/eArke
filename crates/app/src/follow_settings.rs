@@ -367,6 +367,23 @@ pub(crate) fn follow_update_route(store: &gpui::Entity<settings::SettingsStore>,
         .detach();
 }
 
+/// File and folder icon set: switch when loaded or changed and redraw every window.
+pub(crate) fn follow_icon_style_setting(
+    store: &gpui::Entity<settings::SettingsStore>,
+    cx: &mut App,
+) {
+    let apply = |style: settings::FileIconStyle, cx: &mut App| {
+        if theme::set_file_icon_style(style) {
+            cx.refresh_windows();
+        }
+    };
+    apply(store.read(cx).settings.icon_style, cx);
+    cx.observe(store, move |store, cx| {
+        apply(store.read(cx).settings.icon_style, cx);
+    })
+    .detach();
+}
+
 pub(crate) fn follow_language_setting(store: &gpui::Entity<settings::SettingsStore>, cx: &mut App) {
     let mut applied: Option<settings::Language> = None;
     cx.observe(store, move |store, cx| {

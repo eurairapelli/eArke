@@ -128,7 +128,7 @@ pub(crate) use ops::{changes_share_list, typing_problem};
 pub(crate) use view::buttons::{caption_buttons, ghost_button, ghost_button_signal};
 #[cfg(test)]
 pub(crate) use view::cells::{date_cell, location_box};
-pub(crate) use view::cells::{entry_visual, kind_icon};
+pub(crate) use view::cells::{entry_visual, kind_icon, kind_icon_in};
 pub(crate) use view::toasts::error_toast_keyed;
 
 use crate::bench::Bench;

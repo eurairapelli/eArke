@@ -88,6 +88,10 @@ icons![
     // File icon layers
     FolderBack => "folder-back",
     FolderFront => "folder-front",
+    FolderWinBack => "folder-win-back",
+    FolderWinFront => "folder-win-front",
+    FolderLinuxBack => "folder-linux-back",
+    FolderLinuxFront => "folder-linux-front",
     PageFill => "page-fill",
     PageLine => "page-line",
     // Type glyphs on the file page

@@ -11,8 +11,7 @@
 //! The accent (signal color) is configurable ([`set_accent`]). Any color keeps its hue and chroma and only
 //! lightness is adjusted so it stays legible in both light and dark themes ([`accent_for`]).
 
-use std::sync::OnceLock;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
 
 use arke_core::filetype::FileKind;
 use gpui::{BoxShadow, FontWeight, Hsla, Pixels, Rgba, point, px};
@@ -1917,24 +1916,80 @@ pub fn elev_thumb() -> Vec<BoxShadow> {
 
 // --- File icons ---
 
-/// Two-tone folder colors (same in both themes).
+/// Which file and folder icon set the list draws. The UI chrome keeps Arke's line icons.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FileIconStyle {
+    /// Arke's own warm folder with a paper sheet inside.
+    #[default]
+    Arke,
+    /// Windows 10: a flat golden folder.
+    Windows10,
+    /// Windows 11: a lighter, flatter folder.
+    Windows11,
+    /// Linux (Adwaita): a blue-gray folder.
+    Linux,
+}
+
+static FILE_ICON_STYLE: AtomicU8 = AtomicU8::new(0);
+
+/// The file icon set in use.
+pub fn file_icon_style() -> FileIconStyle {
+    match FILE_ICON_STYLE.load(Ordering::Relaxed) {
+        1 => FileIconStyle::Windows10,
+        2 => FileIconStyle::Windows11,
+        3 => FileIconStyle::Linux,
+        _ => FileIconStyle::Arke,
+    }
+}
+
+/// Switches the file icon set. Returns whether it changed; the caller repaints.
+pub fn set_file_icon_style(style: FileIconStyle) -> bool {
+    let value = match style {
+        FileIconStyle::Arke => 0,
+        FileIconStyle::Windows10 => 1,
+        FileIconStyle::Windows11 => 2,
+        FileIconStyle::Linux => 3,
+    };
+    if FILE_ICON_STYLE.swap(value, Ordering::Relaxed) == value {
+        return false;
+    }
+    LOOK.fetch_add(1, Ordering::Relaxed);
+    true
+}
+
+/// Two-tone folder colors (same in both themes) for the current icon set.
 pub fn folder_colors() -> (Rgba, Rgba) {
-    static C: OnceLock<(Rgba, Rgba)> = OnceLock::new();
-    *C.get_or_init(|| (oklch(0.74, 0.14, 75.), oklch(0.85, 0.14, 87.)))
+    folder_colors_in(file_icon_style())
+}
+
+/// [`folder_colors`] for a given icon set.
+pub fn folder_colors_in(style: FileIconStyle) -> (Rgba, Rgba) {
+    match style {
+        FileIconStyle::Arke => (oklch(0.74, 0.14, 75.), oklch(0.85, 0.14, 87.)),
+        FileIconStyle::Windows10 => (oklch(0.70, 0.16, 72.), oklch(0.84, 0.15, 84.)),
+        FileIconStyle::Windows11 => (oklch(0.77, 0.15, 78.), oklch(0.89, 0.13, 88.)),
+        FileIconStyle::Linux => (oklch(0.55, 0.10, 245.), oklch(0.70, 0.09, 245.)),
+    }
 }
 
 /// Large folder art (grid, preview), same in both themes: the back panel a little deeper than the
 /// small icon's so the front flap stands off it, the paper peeking out between them, and the lit
 /// top edge of the front flap.
 pub fn folder_depth_colors() -> (Rgba, Rgba, Rgba) {
-    static C: OnceLock<(Rgba, Rgba, Rgba)> = OnceLock::new();
-    *C.get_or_init(|| {
-        (
-            oklch(0.72, 0.14, 72.),
-            page_colors().0,
-            oklch(0.92, 0.09, 92.),
-        )
-    })
+    folder_depth_colors_in(file_icon_style())
+}
+
+/// [`folder_depth_colors`] for a given icon set.
+pub fn folder_depth_colors_in(style: FileIconStyle) -> (Rgba, Rgba, Rgba) {
+    let (back, front) = folder_colors_in(style);
+    let (paper, lip) = match style {
+        FileIconStyle::Arke => (page_colors_in(style).0, oklch(0.92, 0.09, 92.)),
+        FileIconStyle::Windows10 | FileIconStyle::Windows11 | FileIconStyle::Linux => {
+            (page_colors_in(style).0, front)
+        }
+    };
+    (back, paper, lip)
 }
 
 /// Line and soft fill of a colored place icon (known folders, OneDrive, drives) in the sidebar
@@ -1982,14 +2037,29 @@ const fn place_hue(icon: Icon) -> Option<(f32, f32)> {
     })
 }
 
-/// Page fill and outline (same in both themes: white paper).
-pub const fn page_colors() -> (Rgba, Rgba) {
-    (hex(0xfdfdfd), hex(0xa3a8b0))
+/// Page fill and outline (same in both themes: white paper) for the current icon set.
+pub fn page_colors() -> (Rgba, Rgba) {
+    page_colors_in(file_icon_style())
+}
+
+/// [`page_colors`] for a given icon set.
+pub const fn page_colors_in(style: FileIconStyle) -> (Rgba, Rgba) {
+    match style {
+        FileIconStyle::Arke => (hex(0xfdfdfd), hex(0xa3a8b0)),
+        FileIconStyle::Windows10 => (hex(0xf7f7f7), hex(0x9da1a7)),
+        FileIconStyle::Windows11 => (hex(0xfcfcfc), hex(0xa9adb3)),
+        FileIconStyle::Linux => (hex(0xf6f5f1), hex(0xa7a59f)),
+    }
 }
 
 /// Paper for small icons (16 px in the list). The glyph is too small to read, so the page is tinted with the type color instead.
 pub fn small_page_colors(glyph: Rgba) -> (Rgba, Rgba) {
-    let (fill, line) = page_colors();
+    small_page_colors_in(file_icon_style(), glyph)
+}
+
+/// [`small_page_colors`] for a given icon set.
+pub fn small_page_colors_in(style: FileIconStyle, glyph: Rgba) -> (Rgba, Rgba) {
+    let (fill, line) = page_colors_in(style);
     (mix(fill, glyph, 0.22), mix(line, glyph, 0.45))
 }
 
