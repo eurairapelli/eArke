@@ -243,12 +243,17 @@ pub(crate) const RECENT_MAX: usize = 10;
 fn page_max_w() -> gpui::Pixels {
     crate::theme::scaled_px(1000.)
 }
-/// Quick access card size.
+/// Quick access card size. Kept close to a drive card: the six shortcuts were as tall as the
+/// section below them and read as the page's main content.
 fn quick_w() -> gpui::Pixels {
-    crate::theme::scaled_px(132.)
+    crate::theme::scaled_px(124.)
 }
 fn quick_h() -> gpui::Pixels {
-    crate::theme::scaled_px(88.)
+    crate::theme::scaled_px(76.)
+}
+/// The quick access icon: smaller than a drive's, so six colored glyphs don't outweigh the page.
+fn quick_icon() -> gpui::Pixels {
+    crate::theme::scaled_px(24.)
 }
 /// Drive and network card size.
 fn place_w() -> gpui::Pixels {
@@ -402,7 +407,7 @@ impl Render for CardPreview {
             .text_color(theme::text())
             .child(crate::assets::tinted(
                 self.card.icon,
-                card_icon() * lift,
+                quick_icon() * lift,
                 theme::text_muted(),
             ))
             .child(
@@ -1151,7 +1156,7 @@ impl HomePage {
             .flex_col()
             .items_center()
             .justify_center()
-            .gap(theme::s_8())
+            .gap(theme::s_6())
             .rounded(theme::r_8())
             .bg(card_bg(selected))
             .border_1()
@@ -1161,18 +1166,18 @@ impl HomePage {
             .child(match self.favorite_images.get(path) {
                 // The folder's own icon from its desktop.ini, in its own colors.
                 Some(image) => gpui::img(Arc::clone(image))
-                    .size(card_icon())
+                    .size(quick_icon())
                     .flex_none()
                     .object_fit(gpui::ObjectFit::Contain)
                     .into_any_element(),
-                None => crate::assets::tinted(icon, card_icon(), theme::text_muted()),
+                None => crate::assets::tinted(icon, quick_icon(), theme::text_muted()),
             })
             .child(
                 div()
                     .max_w_full()
                     .px(theme::s_8())
                     .truncate()
-                    .text_size(theme::fs_13())
+                    .text_size(theme::fs_12())
                     .debug_selector({
                         let label = label.to_owned();
                         move || format!("home-favorite {label}")
