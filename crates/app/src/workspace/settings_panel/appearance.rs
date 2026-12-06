@@ -1,4 +1,4 @@
-//! Settings › Appearance: the theme (three tiles and the dark style under them), the accent's
+﻿//! Settings â€º Appearance: the theme (three tiles and the dark style under them), the accent's
 //! swatches, the window background (material and tint in one card) and the background image,
 //! then the font, the interface's size and the list's density. The page's own state is the
 //! accent and image boxes, the image's thumbnail and the installed fonts.
@@ -67,7 +67,7 @@ pub(super) fn dark_style_options() -> [(DarkShade, Cow<'static, str>); 2] {
     [
         (DarkShade::Black, t!("settings.theme_dark")),
         (DarkShade::Gray, t!("settings.theme_gray")),
-    ]
+}
 }
 
 /// Which dark theme Dark and System use. It can be picked with Light too (for System later), and
@@ -191,6 +191,22 @@ pub(super) fn background(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyEl
 
 pub(super) fn font(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
     font_card(p.s, &p.panel.fonts, p.ui)
+}
+
+/// Text size: scales fonts only while keeping interface spacing/controls.
+pub(super) fn text_scale(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::Font,
+        t!("settings.text_scale"),
+        Some(t!("settings.text_scale_desc")),
+        choice(
+            "text-scale",
+            &theme::TEXT_SCALES.map(|pct| (pct, Cow::Owned(format!("{pct}%")))),
+            p.s.text_scale,
+            |st, v: u32| st.text_scale = v,
+            p.ui,
+        ),
+    )
 }
 
 /// The interface's size; the list's density is a line under it (#230).

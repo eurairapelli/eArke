@@ -5,8 +5,10 @@
 //! - **Semantic** (the functions below): the only layer components may use. Text, lines and washes are
 //!   ink at some opacity, with opacities tuned per theme for contrast targets (noted on [`LIGHT`] / [`DARK`]).
 //!
-//! Lengths always come from the scales (`S_*` spacing, `H_*` heights, `FS_*` font sizes, `R_*` radii).
-//! Literal colors or ad hoc radii outside `theme.rs` are rejected by `tests::ui_code_uses_theme_tokens`.
+//! Lengths always come from the scales (`S_*` spacing, `H_*` heights, `FS_*` font sizes, `R_*`
+//! radii). Font sizes follow both the interface scale and a separate text scale; the rest follows
+//! the interface scale only. Literal colors or ad hoc radii outside `theme.rs` are rejected by
+//! `tests::ui_code_uses_theme_tokens`.
 //!
 //! The accent (signal color) is configurable ([`set_accent`]). Any color keeps its hue and chroma and only
 //! lightness is adjusted so it stays legible in both light and dark themes ([`accent_for`]).
@@ -114,13 +116,19 @@ pub const FW_STRONG: FontWeight = FontWeight::SEMIBOLD;
 /// monospace font where it is missing.
 pub const MONO_FONT: &str = "Cascadia Mono";
 
-// --- Interface scale ---
+// --- Interface and text scales ---
 
 /// Interface scale in percent (80..=150), applied on top of the Windows DPI scale.
 static SCALE_PCT: AtomicU32 = AtomicU32::new(100);
 
+/// Text scale in percent (90..=150), applied to fonts on top of the interface scale.
+static TEXT_SCALE_PCT: AtomicU32 = AtomicU32::new(100);
+
 /// The interface scales Settings offers, in percent.
 pub const SCALES: [u32; 6] = [80, 90, 100, 110, 125, 150];
+
+/// The text scales Settings offers, in percent.
+pub const TEXT_SCALES: [u32; 5] = [90, 100, 110, 125, 150];
 
 /// Sets the interface scale (percent). Returns whether it changed; every window repaints.
 pub fn set_scale(pct: u32) -> bool {
@@ -132,14 +140,34 @@ pub fn set_scale(pct: u32) -> bool {
     true
 }
 
+/// Sets the text scale (percent). Returns whether it changed; every window repaints.
+pub fn set_text_scale(pct: u32) -> bool {
+    let pct = pct.clamp(TEXT_SCALES[0], TEXT_SCALES[TEXT_SCALES.len() - 1]);
+    if TEXT_SCALE_PCT.swap(pct, Ordering::Relaxed) == pct {
+        return false;
+    }
+    LOOK.fetch_add(1, Ordering::Relaxed);
+    true
+}
+
 /// The interface scale, in percent.
 pub fn scale_pct() -> u32 {
     SCALE_PCT.load(Ordering::Relaxed)
 }
 
+/// The text scale, in percent.
+pub fn text_scale_pct() -> u32 {
+    TEXT_SCALE_PCT.load(Ordering::Relaxed)
+}
+
 /// A size in logical pixels at 100%, multiplied by the interface scale.
 pub fn scaled_px(base: f32) -> Pixels {
     px(base * scale_pct() as f32 / 100.)
+}
+
+/// A font size in logical pixels at 100%, multiplied by the interface and text scales.
+pub fn text_px(base: f32) -> Pixels {
+    px(base * scale_pct() as f32 / 100. * text_scale_pct() as f32 / 100.)
 }
 
 macro_rules! scaled {
@@ -152,22 +180,32 @@ macro_rules! scaled {
     };
 }
 
+macro_rules! text_scaled {
+    ($name:ident, $base:expr) => {
+        #[doc = concat!(stringify!($base), " px at 100%, at the current interface and text scales.")]
+        #[inline]
+        pub fn $name() -> Pixels {
+            text_px($base)
+        }
+    };
+}
+
 // Tiny marks beside other text only (a menu button's access key, counts and sort numbers);
 // everything else reads at 12 px or more, key labels too (`components::Keycap`).
-scaled!(fs_11, 11.);
+text_scaled!(fs_11, 11.);
 // Secondary text: dates, types, sizes, captions, hints; a panel's labels.
-scaled!(fs_12, 12.);
+text_scaled!(fs_12, 12.);
 // Dense body: card headings, Properties' labels, the corner cards' text.
-scaled!(fs_13, 13.);
+text_scaled!(fs_13, 13.);
 // Body: list names, menu items, sidebar items, a nav group's heading, settings rows, dialog text
 // (WinUI's body size).
-scaled!(fs_14, 14.);
+text_scaled!(fs_14, 14.);
 // A dialog's title and a page's section headings, semibold.
-scaled!(fs_15, 15.);
+text_scaled!(fs_15, 15.);
 // A window's or a hero's title (Properties, About), semibold.
-scaled!(fs_20, 20.);
+text_scaled!(fs_20, 20.);
 // Page titles (Home, Settings), semibold.
-scaled!(fs_24, 24.);
+text_scaled!(fs_24, 24.);
 
 // --- Spacing and heights (multiples of 4) ---
 

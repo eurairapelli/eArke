@@ -4772,3 +4772,22 @@ settings.icon_style_linux:
   pt-BR: "Linux (Adwaita)"
   ja: "Linux (Adwaita)"
   ru: "Linux (Adwaita)"
+
+settings.text_scale:
+  en: Text size
+  zh-TW: 文字大小
+  zh-CN: 文字大小
+  de: Textgröße
+  es: Tamaño del texto
+  pt-BR: Tamanho do texto
+  ja: 文字サイズ
+  ru: Размер шрифта
+settings.text_scale_desc:
+  en: Scales text only; the interface keeps its own scale.
+  zh-TW: 只縮放文字，介面維持自己的縮放比例。
+  zh-CN: 只缩放文字，界面保持自己的缩放比例。
+  de: Skaliert nur den Text; die Oberfläche behält ihren eigenen Maßstab.
+  es: Escala solo el texto; la interfaz mantiene su propia escala.
+  pt-BR: Escala apenas o texto; a interface mantém a própria escala.
+  ja: 文字だけを拡大し、インターフェイスは独自の拡大率を保ちます。
+  ru: Масштабирует только текст, интерфейс сохраняет свой масштаб.

@@ -5,13 +5,24 @@ use crate::settings::{Settings, SettingsStore};
 use crate::theme;
 use gpui::{Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, point, px};
 
-/// The interface scale multiplies every themed size; 100% leaves them alone and
-/// out-of-range values are clamped.
+/// The interface scale multiplies every themed size; the text scale only fonts. 100% leaves them
+/// alone and out-of-range values are clamped.
 #[test]
-fn interface_scale_multiplies_themed_sizes() {
+fn scales_multiply_their_sizes() {
     assert!(!theme::set_scale(100), "100% is already the default");
+    assert!(!theme::set_text_scale(100), "100% is already the default");
     assert_eq!(theme::h_ctl(), px(32.));
+    assert_eq!(theme::fs_14(), px(14.));
     assert_eq!(theme::sidebar_full_width(), px(248.));
+    assert!(theme::set_text_scale(125));
+    assert_eq!(theme::fs_14(), px(17.5));
+    assert_eq!(theme::h_row(), px(32.), "text scale leaves spacing alone");
+    assert_eq!(theme::icon(), px(16.));
+    theme::set_text_scale(1000);
+    assert_eq!(theme::text_scale_pct(), 150);
+    theme::set_text_scale(1);
+    assert_eq!(theme::text_scale_pct(), 90);
+    assert!(theme::set_text_scale(100));
     assert!(theme::set_scale(150));
     assert_eq!(theme::h_ctl(), px(48.));
     assert_eq!(theme::fs_12(), px(18.));
@@ -23,29 +34,36 @@ fn interface_scale_multiplies_themed_sizes() {
     assert_eq!(theme::scale_pct(), 150);
     theme::set_scale(1);
     assert_eq!(theme::scale_pct(), 80);
+    // Leave the defaults for the tests that run beside this one.
+    theme::set_scale(100);
+    theme::set_text_scale(100);
 }
 
-/// The scale and the dragged sidebar width are saved, and old files without them
-/// load with the defaults.
+/// The scales and the dragged sidebar width are saved, and old files without them load with the
+/// defaults.
 #[test]
-fn interface_scale_and_sidebar_width_persist() {
+fn scales_and_sidebar_width_persist() {
     let s = Settings {
         ui_scale: 125,
+        text_scale: 115,
         sidebar_width: 300.,
         ..Settings::default()
     };
     let json = serde_json::to_string(&s).unwrap();
     let back: Settings = serde_json::from_str(&json).unwrap();
     assert_eq!(back.ui_scale, 125);
+    assert_eq!(back.text_scale, 115);
     assert!((back.sidebar_width - 300.).abs() < 1e-3);
     let old: Settings = serde_json::from_str(r#"{"density":"compact"}"#).unwrap();
     assert_eq!(old.ui_scale, 100);
+    assert_eq!(old.text_scale, 100);
     assert!(old.sidebar_width.abs() < 1e-3);
 }
 
-/// Changing the scale in the settings store resizes the open window right away.
+/// Changing either scale in the settings store applies to the open window right away; the text
+/// scale leaves the rows alone.
 #[gpui::test]
-fn changing_the_interface_scale_applies_live(cx: &mut TestAppContext) {
+fn changing_the_scales_applies_live(cx: &mut TestAppContext) {
     let fs = FakeFs::new();
     fs.insert_dir(r"C:\s", vec![file("a.txt", 1)]);
     let (ws, cx) = setup_workspace_with(cx, fs, Arc::default(), r"C:\s");
@@ -54,17 +72,60 @@ fn changing_the_interface_scale_applies_live(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let row_before = view.update(cx, |v, _| v.row_height());
     cx.update(|_, cx| {
-        SettingsStore::global(cx).update(cx, |s, cx| s.update(|st| st.ui_scale = 150, cx));
+        SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(
+                |st| {
+                    st.ui_scale = 150;
+                    st.text_scale = 100;
+                },
+                cx,
+            );
+        });
     });
     cx.run_until_parked();
     assert_eq!(theme::scale_pct(), 150);
     let row_after = view.update(cx, |v, _| v.row_height());
     assert_eq!(row_after, row_before * 1.5);
     cx.update(|_, cx| {
-        SettingsStore::global(cx).update(cx, |s, cx| s.update(|st| st.ui_scale = 80, cx));
+        SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(
+                |st| {
+                    st.ui_scale = 100;
+                    st.text_scale = 125;
+                },
+                cx,
+            );
+        });
+    });
+    cx.run_until_parked();
+    assert_eq!(theme::text_scale_pct(), 125);
+    assert_eq!(view.update(cx, |v, _| v.row_height()), row_before);
+    assert_eq!(theme::fs_14(), px(17.5));
+    cx.update(|_, cx| {
+        SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(
+                |st| {
+                    st.ui_scale = 80;
+                    st.text_scale = 100;
+                },
+                cx,
+            );
+        });
     });
     cx.run_until_parked();
     assert_eq!(theme::scale_pct(), 80);
+    cx.update(|_, cx| {
+        SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(
+                |st| {
+                    st.ui_scale = 100;
+                    st.text_scale = 100;
+                },
+                cx,
+            );
+        });
+    });
+    cx.run_until_parked();
 }
 
 /// Dragging the sidebar's right edge resizes it within the limits and saves the

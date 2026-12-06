@@ -635,6 +635,34 @@ fn browse_buttons_apply_the_chosen_file(cx: &mut TestAppContext) {
     assert_eq!(request.patterns, "*.exe");
 }
 
+/// Settings › Appearance › Text size: the dropdown changes the text scale only, leaving rows and
+/// controls at the interface's own scale.
+#[gpui::test]
+fn the_text_size_dropdown_changes_only_the_text_scale(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\o", vec![file("a.txt", 1)]);
+    let (_ws, cx) = setup_workspace(cx, fs, r"C:\o");
+    // Tall enough that the whole Appearance page is in view.
+    cx.simulate_resize(gpui::size(gpui::px(1200.), gpui::px(4000.)));
+    cx.dispatch_action(crate::workspace::OpenSettings);
+    cx.run_until_parked();
+    settings_category(cx, &t!("settings.appearance"));
+    cx.run_until_parked();
+    let row_before = crate::theme::h_row();
+    let button = cx
+        .debug_bounds("text-scale")
+        .expect("the text size dropdown is drawn on the Appearance page");
+    cx.simulate_click(button.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    cx.simulate_keystrokes("down enter");
+    cx.run_until_parked();
+    assert_eq!(settings(cx).text_scale, 110);
+    assert_eq!(crate::theme::text_scale_pct(), 110);
+    assert_eq!(crate::theme::h_row(), row_before, "rows keep their size");
+    // Leave the process-wide scale at its default for the tests running beside this one.
+    crate::theme::set_text_scale(100);
+}
+
 /// Settings › About › Remove Arke: the confirmation opens over the page, "Keep my settings"
 /// toggles, and Esc closes it without removing anything.
 #[cfg(windows)]
