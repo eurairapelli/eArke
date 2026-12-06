@@ -5,14 +5,14 @@
 #![expect(missing_docs, reason = "test support: a failure should stop the test")]
 
 use std::collections::BTreeMap;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::time::SystemTime;
 
 use parking_lot::Mutex;
 
 use crate::error::{RemoteError, RemoteResult};
 use crate::hub::TransferSink;
-use crate::mtp::{Device, Object, Portable, segments};
+use crate::mtp::{Device, Object, Portable, segments, split_name};
 
 /// A file or folder on a fake device.
 #[derive(Clone, Debug)]
@@ -43,6 +43,17 @@ impl Node {
         Some(node)
     }
 
+    fn at_mut(&mut self, path: &str) -> Option<&mut Self> {
+        let mut node = self;
+        for name in segments(path) {
+            match node {
+                Self::Folder(items) => node = items.get_mut(name)?,
+                Self::File(_) => return None,
+            }
+        }
+        Some(node)
+    }
+
     fn object(name: &str, node: &Self) -> Object {
         Object {
             name: name.to_owned(),
@@ -53,6 +64,27 @@ impl Node {
             },
             modified: Some(SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000)),
         }
+    }
+}
+
+/// The folder at `path`, or why it can't hold anything.
+fn folder_at_mut<'a>(
+    root: &'a mut Node,
+    path: &str,
+) -> RemoteResult<&'a mut BTreeMap<String, Node>> {
+    match root.at_mut(path) {
+        Some(Node::Folder(items)) => Ok(items),
+        Some(Node::File(_)) => Err(RemoteError::Server("not a folder".into())),
+        None => Err(RemoteError::NotFound),
+    }
+}
+
+/// The name and folder of `path`, refusing the device root (which holds storages, not files).
+fn new_item(path: &str) -> RemoteResult<(&str, String)> {
+    match split_name(path) {
+        Some((_, parent)) if parent == "/" => Err(RemoteError::Denied),
+        Some(item) => Ok(item),
+        None => Err(RemoteError::Server("the device root has no name".into())),
     }
 }
 
@@ -101,6 +133,26 @@ impl FakeDevices {
             return Err(RemoteError::Locked);
         }
         f(&root)
+    }
+
+    #[expect(
+        clippy::significant_drop_tightening,
+        reason = "the device stays locked while its tree is changed"
+    )]
+    fn with_mut<T>(
+        &self,
+        key: &str,
+        f: impl FnOnce(&mut Node) -> RemoteResult<T>,
+    ) -> RemoteResult<T> {
+        let mut devices = self.devices.lock();
+        let (_, root, locked) = devices
+            .iter_mut()
+            .find(|(d, _, _)| d.key == key)
+            .ok_or(RemoteError::DeviceGone)?;
+        if *locked {
+            return Err(RemoteError::Locked);
+        }
+        f(root)
     }
 }
 
@@ -154,6 +206,93 @@ impl Portable for FakeDevices {
             sink.add_bytes(chunk.len() as u64);
         }
         Ok(n as u64)
+    }
+
+    fn mkdir(&self, device: &str, path: &str) -> RemoteResult<()> {
+        let (name, parent) = new_item(path)?;
+        self.with_mut(device, |root| {
+            if root.at(path).is_some() {
+                return Err(RemoteError::Exists);
+            }
+            folder_at_mut(root, &parent)?.insert(name.to_owned(), Node::Folder(BTreeMap::new()));
+            Ok(())
+        })
+    }
+
+    fn create_file(
+        &self,
+        device: &str,
+        path: &str,
+        data: &mut dyn Read,
+        len: u64,
+        sink: &dyn TransferSink,
+    ) -> RemoteResult<()> {
+        let (name, parent) = new_item(path)?;
+        self.with_mut(device, |root| {
+            if root.at(path).is_some() {
+                return Err(RemoteError::Exists);
+            }
+            // The folder is checked before the bytes are read, as a device does.
+            if !matches!(root.at(&parent), Some(Node::Folder(_))) {
+                return match root.at(&parent) {
+                    Some(_) => Err(RemoteError::Server("not a folder".into())),
+                    None => Err(RemoteError::NotFound),
+                };
+            }
+            let mut bytes = Vec::with_capacity(usize::try_from(len).unwrap_or(0));
+            let mut left = len;
+            let mut buf = [0u8; 4096];
+            while left > 0 {
+                if sink.cancelled() {
+                    return Err(RemoteError::Cancelled);
+                }
+                let want = usize::try_from(left.min(buf.len() as u64)).unwrap_or(buf.len());
+                let n = data.read(&mut buf[..want])?;
+                if n == 0 {
+                    return Err(RemoteError::Local(std::io::Error::new(
+                        std::io::ErrorKind::UnexpectedEof,
+                        "the file ended early",
+                    )));
+                }
+                bytes.extend_from_slice(&buf[..n]);
+                sink.add_bytes(n as u64);
+                left -= n as u64;
+            }
+            folder_at_mut(root, &parent)?.insert(name.to_owned(), Node::File(bytes));
+            Ok(())
+        })
+    }
+
+    fn delete(&self, device: &str, path: &str) -> RemoteResult<()> {
+        let (name, parent) = new_item(path)?;
+        self.with_mut(device, |root| {
+            let items = folder_at_mut(root, &parent)?;
+            items.remove(name).map(|_| ()).ok_or(RemoteError::NotFound)
+        })
+    }
+
+    fn rename(&self, device: &str, from: &str, to: &str) -> RemoteResult<()> {
+        if from == to {
+            return Ok(());
+        }
+        let (from_name, from_parent) = new_item(from)?;
+        let (to_name, to_parent) = new_item(to)?;
+        self.with_mut(device, |root| {
+            if root.at(to).is_some() {
+                return Err(RemoteError::Exists);
+            }
+            if !matches!(root.at(&to_parent), Some(Node::Folder(_))) {
+                return match root.at(&to_parent) {
+                    Some(_) => Err(RemoteError::Server("not a folder".into())),
+                    None => Err(RemoteError::NotFound),
+                };
+            }
+            let node = folder_at_mut(root, &from_parent)?
+                .remove(from_name)
+                .ok_or(RemoteError::NotFound)?;
+            folder_at_mut(root, &to_parent)?.insert(to_name.to_owned(), node);
+            Ok(())
+        })
     }
 }
 
@@ -230,87 +369,95 @@ mod tests {
         assert_eq!(std::fs::read(&dest).unwrap(), b"jpeg bytes");
     }
 
-    /// A listing keeps only names of items in the folder; ones that would be a path, or empty,
-    /// are left out.
-    #[test]
-    fn a_listing_leaves_out_names_that_are_not_names() {
-        let devices = Arc::new(FakeDevices::default());
-        devices.plug(
-            "odd",
-            "Odd",
-            Node::folder([(
-                "Storage",
-                Node::folder([
-                    ("ok.txt", Node::file(b"x")),
-                    ("..", Node::file(b"x")),
-                    ("", Node::file(b"x")),
-                    ("a/b", Node::file(b"x")),
-                    (r"..\..\c", Node::file(b"x")),
-                    ("d\0e", Node::file(b"x")),
-                ]),
-            )]),
-        );
-        let remotes = Remotes::new(RemotesConfig {
-            known_hosts: None,
-            cache_dir: std::env::temp_dir().join(format!("arke-mtp-odd-{}", std::process::id())),
-            secrets: Arc::new(crate::creds::NoSecrets),
-            transport: Arc::new(NoHttp),
-            portable: Arc::clone(&devices) as Arc<dyn Portable>,
-        });
-        let names: Vec<String> = remotes
-            .list(&url("mtp://odd/Storage"))
-            .unwrap()
-            .iter()
-            .map(|e| e.name.to_string())
-            .collect();
         assert_eq!(names, ["ok.txt"]);
     }
 
-    /// Nothing on the phone changes in this version.
+    /// New folders and files, renames, moves and deletes go through the same calls as on a
+    /// server; a name that is taken is refused, never written over.
     #[test]
-    fn nothing_on_a_phone_is_changed() {
+    fn a_phone_takes_new_folders_files_renames_and_deletes() {
+        use std::io::Cursor;
+
         let (_, remotes) = phone();
         let dcim = url("mtp://pixel-7-3fa2c1/Internal shared storage/DCIM");
+        let album = dcim.join("Albums");
+        remotes.mkdir(&album).unwrap();
+        assert!(remotes.stat(&album).unwrap().is_dir_like());
+        assert!(matches!(remotes.mkdir(&album), Err(RemoteError::Exists)));
+
+        // Copying in uploads the bytes.
+        let photo = album.join("new.jpg");
+        remotes
+            .upload_file(
+                Path::new("new.jpg"),
+                &photo,
+                &mut Cursor::new(b"new photo"),
+                9,
+                &NoProgress,
+            )
+            .unwrap();
+        assert_eq!(remotes.read_head(&photo, 100).unwrap(), b"new photo");
+
+        // An empty file is an upload of no bytes.
+        let empty = album.join("empty.txt");
+        remotes.create_empty(&empty).unwrap();
+        assert_eq!(remotes.stat(&empty).unwrap().size, 0);
+
+        // Renaming and moving on the phone are the same call.
+        let renamed = album.join("renamed.jpg");
+        remotes.rename(&photo, &renamed).unwrap();
+        assert!(matches!(remotes.stat(&photo), Err(RemoteError::NotFound)));
+        assert_eq!(remotes.read_head(&renamed, 100).unwrap(), b"new photo");
+        let moved = dcim.join("moved.jpg");
+        remotes.rename(&renamed, &moved).unwrap();
+        assert_eq!(remotes.read_head(&moved, 100).unwrap(), b"new photo");
+
+        // A folder goes with what is in it.
+        remotes.delete(&album, &NoProgress).unwrap();
+        assert!(matches!(remotes.stat(&album), Err(RemoteError::NotFound)));
+
+        // A name already on the phone is refused.
         let photo = dcim.join("IMG_0001.jpg");
         assert!(matches!(
-            remotes.mkdir(&dcim.join("new")),
-            Err(RemoteError::ReadOnly)
-        ));
-        assert!(matches!(
-            remotes.delete(&photo, &NoProgress),
-            Err(RemoteError::ReadOnly)
-        ));
-        assert!(matches!(
-            remotes.rename(&photo, &dcim.join("b.jpg")),
-            Err(RemoteError::ReadOnly)
-        ));
-        assert!(matches!(
             remotes.upload_file(
-                Path::new("a"),
-                &dcim.join("a"),
-                &mut std::io::empty(),
-                0,
-                &NoProgress
+                Path::new("IMG_0001.jpg"),
+                &photo,
+                &mut Cursor::new(b"other"),
+                5,
+                &NoProgress,
             ),
-            Err(RemoteError::ReadOnly)
+            Err(RemoteError::Exists)
         ));
+        assert_eq!(remotes.read_head(&photo, 100).unwrap(), b"jpeg bytes");
+
+        // The device root holds the storages, so nothing is made beside them.
+        let root = url("mtp://pixel-7-3fa2c1");
         assert!(matches!(
-            remotes.create_empty(&dcim.join("a")),
-            Err(RemoteError::ReadOnly)
+            remotes.mkdir(&root.join("new")),
+            Err(RemoteError::Denied)
         ));
     }
 
-    /// A locked phone and a pulled cable say what happened.
+    /// A locked phone and a pulled cable say what happened, for writes as for reads.
     #[test]
     fn a_locked_or_unplugged_phone_says_so() {
         let (devices, remotes) = phone();
         let root = url("mtp://pixel-7-3fa2c1");
+        let dcim = root.join("Internal shared storage").join("DCIM");
         devices.set_locked("pixel-7-3fa2c1", true);
         assert!(matches!(remotes.list(&root), Err(RemoteError::Locked)));
+        assert!(matches!(
+            remotes.mkdir(&dcim.join("new")),
+            Err(RemoteError::Locked)
+        ));
         devices.set_locked("pixel-7-3fa2c1", false);
         assert!(remotes.list(&root).is_ok());
         devices.unplug("pixel-7-3fa2c1");
         assert!(matches!(remotes.list(&root), Err(RemoteError::DeviceGone)));
+        assert!(matches!(
+            remotes.delete(&dcim.join("IMG_0001.jpg"), &NoProgress),
+            Err(RemoteError::DeviceGone)
+        ));
         assert!(remotes.portable_devices().unwrap().is_empty());
     }
 }

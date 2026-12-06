@@ -130,6 +130,29 @@ impl Portable for SystemPortable {
     ) -> RemoteResult<u64> {
         NoDevices.read(device, path, out, max, sink)
     }
+
+    fn mkdir(&self, device: &str, path: &str) -> RemoteResult<()> {
+        NoDevices.mkdir(device, path)
+    }
+
+    fn create_file(
+        &self,
+        device: &str,
+        path: &str,
+        data: &mut dyn io::Read,
+        len: u64,
+        sink: &dyn arke_remote::TransferSink,
+    ) -> RemoteResult<()> {
+        NoDevices.create_file(device, path, data, len, sink)
+    }
+
+    fn delete(&self, device: &str, path: &str) -> RemoteResult<()> {
+        NoDevices.delete(device, path)
+    }
+
+    fn rename(&self, device: &str, from: &str, to: &str) -> RemoteResult<()> {
+        NoDevices.rename(device, from, to)
+    }
 }
 
 // ─── Locale

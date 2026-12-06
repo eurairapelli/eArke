@@ -444,6 +444,25 @@ impl Portable for CountingPhone {
         self.reads.fetch_add(1, Ordering::Relaxed);
         self.devices.read(device, path, out, max, sink)
     }
+    fn mkdir(&self, device: &str, path: &str) -> arke_remote::RemoteResult<()> {
+        self.devices.mkdir(device, path)
+    }
+    fn create_file(
+        &self,
+        device: &str,
+        path: &str,
+        data: &mut dyn std::io::Read,
+        len: u64,
+        sink: &dyn arke_remote::TransferSink,
+    ) -> arke_remote::RemoteResult<()> {
+        self.devices.create_file(device, path, data, len, sink)
+    }
+    fn delete(&self, device: &str, path: &str) -> arke_remote::RemoteResult<()> {
+        self.devices.delete(device, path)
+    }
+    fn rename(&self, device: &str, from: &str, to: &str) -> arke_remote::RemoteResult<()> {
+        self.devices.rename(device, from, to)
+    }
 }
 
 /// Copying a phone's folder puts it on the clipboard (as virtual files, for other programs)
@@ -566,6 +585,7 @@ fn copying_from_a_phone_downloads_nothing_and_pasting_downloads_with_progress() 
     assert_eq!(files.paths, [other]);
 }
 
+<<<<<<< HEAD
 /// A folder moved to a server with a folder link in it, which isn't followed: what can be copied
 /// is, and the original stays, with the reason. Without one it goes to the Recycle Bin.
 #[test]
@@ -616,6 +636,89 @@ fn a_moved_folder_with_a_link_in_it_stays() {
             recycle: true,
         }]
     );
+}
+
+/// Copying a folder to a phone uploads its files through the same calls as a server; a rename
+/// and a delete on the phone go there, not through a staging copy.
+#[test]
+fn copying_to_a_phone_uploads_and_changes_it() {
+    use crate::shell::OpProgress;
+    use arke_core::remote::RemoteUrl;
+    use arke_remote::testing_mtp::{FakeDevices, Node};
+
+    let devices = Arc::new(FakeDevices::default());
+    devices.plug(
+        "phone",
+        "Phone",
+        Node::folder([(
+            "Internal",
+            Node::folder([("DCIM", Node::folder([])), ("Pictures", Node::folder([]))]),
+        )]),
+    );
+    let (cache, _cache) = temp_dir("cache");
+    let remotes =
+        crate::remote_shell::test_remotes_with(Arc::clone(&devices) as Arc<dyn Portable>, cache);
+    let local = Arc::new(FakeShell::default());
+    let shell = crate::remote_shell::RemoteShell::new(
+        Arc::clone(&local) as Arc<dyn Shell>,
+        Arc::clone(&remotes),
+    );
+    let (source, _source) = temp_dir("upload");
+    std::fs::create_dir(source.join("album")).unwrap();
+    std::fs::write(source.join("album").join("a.txt"), b"hello").unwrap();
+    let dcim = PathBuf::from("mtp://phone/Internal/DCIM");
+    let progress = Arc::new(OpProgress::default());
+    let (result, undo) = shell.file_op_tracked(
+        &FileOp::Copy {
+            sources: vec![source.join("album")],
+            dest: dcim.clone(),
+        },
+        None,
+        &progress,
+    );
+    assert!(matches!(result, Ok(OpOutcome::Done)), "{result:?}");
+    assert!(undo.is_none());
+    let file = dcim.join("album").join("a.txt");
+    assert_eq!(
+        remotes
+            .read(&RemoteUrl::from_path(&file).unwrap(), 100)
+            .unwrap(),
+        b"hello"
+    );
+    assert_eq!(progress.bytes.load(Ordering::Relaxed), 5);
+
+    // Renaming on the phone is a rename, not a copy out and in.
+    let renamed = dcim.join("album").join("b.txt");
+    let (result, _) = shell.file_op_tracked(
+        &FileOp::Rename {
+            path: file,
+            new_name: "b.txt".into(),
+        },
+        None,
+        &progress,
+    );
+    assert!(matches!(result, Ok(OpOutcome::Done)), "{result:?}");
+    assert_eq!(
+        remotes
+            .read(&RemoteUrl::from_path(&renamed).unwrap(), 100)
+            .unwrap(),
+        b"hello"
+    );
+
+    // Deleting the folder takes the file with it.
+    let (result, _) = shell.file_op_tracked(
+        &FileOp::Delete {
+            paths: vec![dcim.join("album")],
+            recycle: false,
+        },
+        None,
+        &progress,
+    );
+    assert!(matches!(result, Ok(OpOutcome::Done)), "{result:?}");
+    assert!(matches!(
+        remotes.stat(&RemoteUrl::from_path(&renamed).unwrap()),
+        Err(arke_remote::RemoteError::NotFound)
+    ));
 }
 
 /// A program moved cut remote items out of a folder (#529): every pane showing that folder
