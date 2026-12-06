@@ -910,6 +910,9 @@ pub(crate) struct Settings {
     /// Saved SFTP and WebDAV locations (sidebar Network section). Never holds a password: those
     /// stay in Windows Credential Manager.
     pub(crate) remote_places: Vec<RemotePlace>,
+    /// The storage last chosen for each phone (device key -> storage name), used when copying or
+    /// moving to the phone's root without asking again.
+    pub(crate) phone_storages: std::collections::BTreeMap<String, String>,
     /// Origins (`http://user@host:port`) the user allowed to sign in over plain http, where the
     /// password crosses the network unencrypted. Per location and per user, never per network.
     pub(crate) insecure_http: Vec<String>,
@@ -1239,6 +1242,7 @@ impl Default for Settings {
             net_places: Vec::new(),
             net_places_removed: Vec::new(),
             remote_places: Vec::new(),
+            phone_storages: std::collections::BTreeMap::new(),
             insecure_http: Vec::new(),
             place_names: crate::place_names::Names::new(),
             favorite_names: crate::place_names::Names::new(),

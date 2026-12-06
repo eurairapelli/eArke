@@ -326,6 +326,14 @@ impl Remotes {
         })
     }
 
+    /// Free space of the phone storage holding `url`, when it is a phone and the device says.
+    pub fn free_space(&self, url: &RemoteUrl) -> RemoteResult<Option<u64>> {
+        if url.scheme.is_mtp() {
+            return self.portable.free_space(&url.host, &url.path);
+        }
+        Ok(None)
+    }
+
     /// One item.
     pub fn stat(&self, url: &RemoteUrl) -> RemoteResult<Entry> {
         if url.scheme.is_mtp() {

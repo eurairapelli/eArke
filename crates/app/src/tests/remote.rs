@@ -698,6 +698,27 @@ fn copying_to_a_phone_root_chooses_a_storage(cx: &mut TestAppContext) {
         Err(arke_remote::RemoteError::NotFound)
     ));
 
+    // The chosen storage is remembered: the next copy to the root asks nothing.
+    std::fs::write(source.join("c.txt"), b"again").unwrap();
+    view.update(cx, |view, cx| {
+        view.run_op(
+            FileOp::Copy {
+                sources: vec![source.join("c.txt")],
+                dest: PathBuf::from("mtp://phone"),
+            },
+            crate::explorer::OpFollowUp::default(),
+            cx,
+        );
+    });
+    let remembered = RemoteUrl::from_path(Path::new("mtp://phone/SD card/c.txt")).unwrap();
+    wait_until(cx, &view, "the remembered storage", |_| {
+        remotes.stat(&remembered).is_ok()
+    });
+    assert!(
+        view.update(cx, |view, _| view.confirm_title().is_none()),
+        "a remembered storage asks nothing"
+    );
+
     // One storage needs no question: the copy goes into it.
     devices.plug("solo", "Solo", Node::folder([("Only", Node::folder([]))]));
     std::fs::write(source.join("b.txt"), b"there").unwrap();
@@ -770,6 +791,25 @@ fn copying_to_a_phone_uploads_and_changes_it() {
         b"hello"
     );
     assert_eq!(progress.bytes.load(Ordering::Relaxed), 5);
+
+    // A phone that says it has no room is refused before the upload starts.
+    devices.set_free_space(Some(0));
+    std::fs::write(source.join("too.bin"), b"xxx").unwrap();
+    let (result, _) = shell.file_op_tracked(
+        &FileOp::Copy {
+            sources: vec![source.join("too.bin")],
+            dest: dcim.clone(),
+        },
+        None,
+        &progress,
+    );
+    assert!(matches!(
+        result,
+        Err(crate::shell::ShellError::Remote(
+            arke_remote::RemoteError::NoSpace
+        ))
+    ));
+    devices.set_free_space(None);
 
     // Renaming on the phone is a rename, not a copy out and in.
     let renamed = dcim.join("album").join("b.txt");

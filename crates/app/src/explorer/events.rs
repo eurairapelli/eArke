@@ -132,12 +132,28 @@ impl Explorer {
                 root,
                 result,
             } => {
+                let remembered = crate::settings::SettingsStore::global(cx)
+                    .read(cx)
+                    .settings
+                    .phone_storages
+                    .get(&root.host)
+                    .cloned();
                 match result {
                     Ok(storages) if storages.is_empty() => {
                         self.error = Some(t!("phone.storage_none").into_owned());
                     }
                     Ok(mut storages) if storages.len() == 1 => {
                         let dest = root.join(&storages.remove(0)).to_path();
+                        self.run_op(super::ops::into_dest(op, dest), *follow, cx);
+                    }
+                    Ok(storages)
+                        if remembered
+                            .as_ref()
+                            .is_some_and(|name| storages.contains(name)) =>
+                    {
+                        let dest = root
+                            .join(remembered.as_deref().unwrap_or_default())
+                            .to_path();
                         self.run_op(super::ops::into_dest(op, dest), *follow, cx);
                     }
                     Ok(storages) => {

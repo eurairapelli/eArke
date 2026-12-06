@@ -92,6 +92,8 @@ fn new_item(path: &str) -> RemoteResult<(&str, String)> {
 #[derive(Default)]
 pub struct FakeDevices {
     devices: Mutex<Vec<(Device, Node, bool)>>,
+    /// What [`Portable::free_space`] answers, when set.
+    free_space: Mutex<Option<u64>>,
 }
 
 impl FakeDevices {
@@ -119,6 +121,11 @@ impl FakeDevices {
                 *l = locked;
             }
         }
+    }
+
+    /// What the fake phone says its storage has free (`None`: unknown).
+    pub fn set_free_space(&self, bytes: Option<u64>) {
+        *self.free_space.lock() = bytes;
     }
 
     fn with<T>(&self, key: &str, f: impl FnOnce(&Node) -> RemoteResult<T>) -> RemoteResult<T> {
@@ -182,6 +189,10 @@ impl Portable for FakeDevices {
             let name = segments(path).last().copied().unwrap_or_default();
             Ok(Node::object(name, node))
         })
+    }
+
+    fn free_space(&self, _: &str, _: &str) -> RemoteResult<Option<u64>> {
+        Ok(*self.free_space.lock())
     }
 
     fn read(

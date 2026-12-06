@@ -66,6 +66,9 @@ pub enum RemoteError {
     /// Too large for a preview.
     #[error("{}", t!("remote.too_large"))]
     TooLarge,
+    /// The phone's storage hasn't room for the items.
+    #[error("{}", t!("remote.no_space"))]
+    NoSpace,
     /// The user cancelled.
     #[error("{}", t!("remote.cancelled"))]
     Cancelled,
@@ -75,6 +78,16 @@ pub enum RemoteError {
     /// The device was disconnected.
     #[error("{}", t!("remote.device_gone"))]
     DeviceGone,
+    /// The device root holds storages, not files: a storage must be opened first.
+    #[error("{}", t!("remote.device_root"))]
+    DeviceRoot,
+    /// The phone doesn't let Arke delete this item.
+    #[error("{}", t!("remote.delete_unsupported"))]
+    DeleteUnsupported,
+    /// A move worked, but the new name wasn't saved, so the item moved under its old name; the
+    /// path is where it is now.
+    #[error("{}", t!("remote.rename_partial", name = .0))]
+    RenamePartial(String),
     /// The server answered with an error of its own.
     #[error("{}", t!("remote.server", reason = .0))]
     Server(String),

@@ -727,6 +727,31 @@ pub(super) static ROWS: &[Row] = &[
     .words(&["cache"])
     .holds(on_off!(show_thumbnails)),
     Row::new(
+        (P::Browsing, G::Shown, 56),
+        "phone-storages",
+        "settings.phone_storages",
+        files::phone_storages,
+    )
+    .when(|p| !p.s.phone_storages.is_empty())
+    .words(&["phone", "storage", "sd card", "remember"])
+    .holds(Holds::Value(Value {
+        differs: |s, d| !s.phone_storages.is_empty() && s.phone_storages != d.phone_storages,
+        copy: |to, from| to.phone_storages.clone_from(&from.phone_storages),
+        words: |s| {
+            if s.phone_storages.is_empty() {
+                t!("settings.phone_storages_none")
+            } else {
+                Cow::Owned(
+                    s.phone_storages
+                        .values()
+                        .cloned()
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                )
+            }
+        },
+    })),
+    Row::new(
         (P::Browsing, G::Shown, 60),
         "network-thumbnails",
         "settings.network_thumbnails",

@@ -702,7 +702,19 @@ impl Explorer {
             ConfirmAction::DropProperties(ask) => self.run_without_properties(*ask, cx),
             ConfirmAction::Elevate(_) => {}
             ConfirmAction::PhoneStorage(ask) => {
-                if let Some(dest) = ask.chosen_dest() {
+                if let (Some(dest), Some(name)) =
+                    (ask.chosen_dest(), ask.storages.get(ask.selected))
+                {
+                    let host = ask.root.host.clone();
+                    let name = name.clone();
+                    crate::settings::SettingsStore::global(cx).update(cx, |store, cx| {
+                        store.update(
+                            |settings| {
+                                settings.phone_storages.insert(host, name);
+                            },
+                            cx,
+                        );
+                    });
                     self.run_op(super::ops::into_dest(ask.op, dest), ask.follow, cx);
                 }
             }
