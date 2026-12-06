@@ -118,6 +118,8 @@ pub(crate) use confirm::{ConfirmButton, ConfirmKeys, confirm_keys};
 pub(crate) use conflicts::Answers;
 #[cfg(test)]
 pub(crate) use conflicts::Choice;
+#[cfg(test)]
+pub(crate) use ops::OpFollowUp;
 pub(crate) use ops::commit_problem;
 pub(crate) use ops::{
     CopyFiles, CutFiles, DeleteFiles, NewFolder, PasteFiles, RedoFileOp, RedoStack, RenameFile,
@@ -397,6 +399,13 @@ pub(crate) enum AppEvent {
     /// A copy or move found names taken in its destination and waits for the user to say what to
     /// do about them (`conflicts.rs`, `conflict_dialog.rs`).
     ConflictAsk(Box<conflicts::Ask>),
+    /// A copy or move to a phone's root: its storages, to choose one first.
+    PhoneStorages {
+        op: crate::shell::FileOp,
+        follow: Box<ops::OpFollowUp>,
+        root: arke_core::remote::RemoteUrl,
+        result: Result<Vec<String>, String>,
+    },
     /// Status bar message (Ok) or error (Err), already as display text.
     Notice(Result<String, String>),
     /// Open this folder in Arke (e.g. a shortcut to a folder).
@@ -1037,6 +1046,8 @@ pub(crate) struct Explorer {
     /// Items copies and moves kept back because the destination can't keep some of their
     /// properties, waiting to be asked about, one operation at a time (asked like `too_big_ask`).
     pub(crate) properties_ask: Vec<ops::PropertiesAsk>,
+    /// Copies and moves to a phone's root, waiting for their storage to be chosen.
+    pub(crate) phone_storage_ask: Vec<ops::PhoneStorageAsk>,
     /// Subfolder sizes, computed in the background.
     folder_sizes: sizes::FolderSizes,
     /// The folder's own size in the status row, once the item count was clicked (#775).
@@ -1380,6 +1391,7 @@ impl Explorer {
             too_big_ask: None,
             admin_ask: None,
             properties_ask: Vec::new(),
+            phone_storage_ask: Vec::new(),
             folder_sizes: sizes::FolderSizes::default(),
             status_total: status_total::StatusTotal::default(),
             sel_totals: selection_totals::TotalsCache::default(),

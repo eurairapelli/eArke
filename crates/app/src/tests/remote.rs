@@ -25,13 +25,21 @@ fn setup_remote<'a>(
     fs: Arc<FakeFs>,
     start: &str,
 ) -> (Entity<Workspace>, &'a mut VisualTestContext) {
+    setup_remote_with(cx, fs, start, crate::remote_shell::test_remotes())
+}
+
+fn setup_remote_with<'a>(
+    cx: &'a mut TestAppContext,
+    fs: Arc<FakeFs>,
+    start: &str,
+    remotes: Arc<arke_remote::hub::Remotes>,
+) -> (Entity<Workspace>, &'a mut VisualTestContext) {
     arke_core::fs::mark_ui_thread();
     rust_i18n::set_locale("en");
     cx.executor().allow_parking();
     cx.update(|cx| {
         crate::commands::init(&crate::settings::SettingsStore::global(cx), cx);
     });
-    let remotes = crate::remote_shell::test_remotes();
     let services = Services {
         fs: Arc::new(arke_remote::RoutingFs::new(fs, Arc::clone(&remotes))),
         shell: Arc::new(crate::remote_shell::RemoteShell::new(
@@ -585,7 +593,6 @@ fn copying_from_a_phone_downloads_nothing_and_pasting_downloads_with_progress() 
     assert_eq!(files.paths, [other]);
 }
 
-<<<<<<< HEAD
 /// A folder moved to a server with a folder link in it, which isn't followed: what can be copied
 /// is, and the original stays, with the reason. Without one it goes to the Recycle Bin.
 #[test]
@@ -635,6 +642,83 @@ fn a_moved_folder_with_a_link_in_it_stays() {
             paths: vec![tmp.join("plain")],
             recycle: true,
         }]
+    );
+}
+
+/// Copying to a phone's root asks which storage first, then copies into it; a phone with one
+/// storage skips the question.
+#[gpui::test]
+fn copying_to_a_phone_root_chooses_a_storage(cx: &mut TestAppContext) {
+    use arke_core::remote::RemoteUrl;
+    use arke_remote::testing_mtp::{FakeDevices, Node};
+
+    let devices = Arc::new(FakeDevices::default());
+    devices.plug(
+        "phone",
+        "Phone",
+        Node::folder([
+            ("Internal", Node::folder([])),
+            ("SD card", Node::folder([])),
+        ]),
+    );
+    let (cache, _cache) = temp_dir("phone-root");
+    let remotes =
+        crate::remote_shell::test_remotes_with(Arc::clone(&devices) as Arc<dyn Portable>, cache);
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\o", vec![]);
+    let (source, _source) = temp_dir("phone-root-src");
+    std::fs::write(source.join("a.txt"), b"hi").unwrap();
+    let (ws, cx) = setup_remote_with(cx, fs, r"C:\o", Arc::clone(&remotes));
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "load", loaded(r"C:\o"));
+
+    view.update(cx, |view, cx| {
+        view.run_op(
+            FileOp::Copy {
+                sources: vec![source.join("a.txt")],
+                dest: PathBuf::from("mtp://phone"),
+            },
+            crate::explorer::OpFollowUp::default(),
+            cx,
+        );
+    });
+    wait_until(cx, &view, "the storage dialog", |view| {
+        view.confirm_title().is_some()
+    });
+    // The second storage is chosen with Down, then Enter confirms.
+    cx.simulate_keystrokes("down enter");
+    let copied = RemoteUrl::from_path(Path::new("mtp://phone/SD card/a.txt")).unwrap();
+    wait_until(cx, &view, "the copy on the SD card", |_| {
+        remotes.stat(&copied).is_ok()
+    });
+    assert_eq!(remotes.read_head(&copied, 10).unwrap(), b"hi");
+    let internal = RemoteUrl::from_path(Path::new("mtp://phone/Internal/a.txt")).unwrap();
+    assert!(matches!(
+        remotes.stat(&internal),
+        Err(arke_remote::RemoteError::NotFound)
+    ));
+
+    // One storage needs no question: the copy goes into it.
+    devices.plug("solo", "Solo", Node::folder([("Only", Node::folder([]))]));
+    std::fs::write(source.join("b.txt"), b"there").unwrap();
+    view.update(cx, |view, cx| {
+        view.run_op(
+            FileOp::Copy {
+                sources: vec![source.join("b.txt")],
+                dest: PathBuf::from("mtp://solo"),
+            },
+            crate::explorer::OpFollowUp::default(),
+            cx,
+        );
+    });
+    let copied = RemoteUrl::from_path(Path::new("mtp://solo/Only/b.txt")).unwrap();
+    wait_until(cx, &view, "the copy in the only storage", |_| {
+        remotes.stat(&copied).is_ok()
+    });
+    assert_eq!(remotes.read_head(&copied, 10).unwrap(), b"there");
+    assert!(
+        view.update(cx, |view, _| view.confirm_title().is_none()),
+        "a phone with one storage asks nothing"
     );
 }
 

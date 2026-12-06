@@ -576,3 +576,47 @@ net.insecure_allow:
   ru: "Разрешить для этого расположения"
   fr: "Autoriser pour cet emplacement"
   ko: "이 위치에 허용"
+phone.storage_title:
+  en: Choose a storage
+  zh-TW: 選擇儲存空間
+  zh-CN: 选择存储空间
+  de: Speicher auswählen
+  es: Elegir un almacenamiento
+  pt-BR: Escolher um armazenamento
+  ja: ストレージを選択
+  ru: "Выберите хранилище"
+  fr: "Choisir un stockage"
+  ko: "저장소 선택"
+phone.storage_body:
+  en: The phone's root holds its storages. Choose where to put the items.
+  zh-TW: 手機根目錄包含儲存空間，請選擇要放置項目的位置。
+  zh-CN: 手机根目录包含存储空间，请选择放置项目的位置。
+  de: Das Gerät selbst enthält seine Speicher. Wählen Sie, wohin die Elemente sollen.
+  es: La raíz del teléfono contiene sus almacenamientos. Elija dónde poner los elementos.
+  pt-BR: A raiz do celular contém os armazenamentos. Escolha onde colocar os itens.
+  ja: スマートフォンのルートにはストレージがあります。項目の保存先を選んでください。
+  ru: "Корень телефона содержит его хранилища. Выберите, куда поместить элементы."
+  fr: "La racine du téléphone contient ses stockages. Choisissez où placer les éléments."
+  ko: "휴대폰 루트에는 저장소가 있습니다. 항목을 둘 위치를 선택하세요."
+phone.storage_ok:
+  en: Use this storage
+  zh-TW: 使用此儲存空間
+  zh-CN: 使用此存储空间
+  de: Diesen Speicher verwenden
+  es: Usar este almacenamiento
+  pt-BR: Usar este armazenamento
+  ja: このストレージを使う
+  ru: "Использовать это хранилище"
+  fr: "Utiliser ce stockage"
+  ko: "이 저장소 사용"
+phone.storage_none:
+  en: This phone has no storage to copy to.
+  zh-TW: 這支手機沒有可用的儲存空間。
+  zh-CN: 这台手机没有可用的存储空间。
+  de: Dieses Telefon hat keinen Speicher zum Kopieren.
+  es: Este teléfono no tiene almacenamiento donde copiar.
+  pt-BR: Este celular não tem armazenamento para copiar.
+  ja: このスマートフォンにはコピー先のストレージがありません。
+  ru: "На этом телефоне нет хранилища для копирования."
+  fr: "Ce téléphone n'a pas de stockage où copier."
+  ko: "이 휴대폰에는 복사할 저장소가 없습니다."

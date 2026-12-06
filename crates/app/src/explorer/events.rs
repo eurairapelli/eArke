@@ -126,6 +126,33 @@ impl Explorer {
                 follow,
             } => self.handle_op_finished(verb, result, *follow, cx),
             AppEvent::ConflictAsk(ask) => self.handle_conflict_ask(ask, cx),
+            AppEvent::PhoneStorages {
+                op,
+                follow,
+                root,
+                result,
+            } => {
+                match result {
+                    Ok(storages) if storages.is_empty() => {
+                        self.error = Some(t!("phone.storage_none").into_owned());
+                    }
+                    Ok(mut storages) if storages.len() == 1 => {
+                        let dest = root.join(&storages.remove(0)).to_path();
+                        self.run_op(super::ops::into_dest(op, dest), *follow, cx);
+                    }
+                    Ok(storages) => {
+                        self.phone_storage_ask.push(super::ops::PhoneStorageAsk {
+                            op,
+                            follow: *follow,
+                            root,
+                            storages,
+                            selected: 0,
+                        });
+                    }
+                    Err(err) => self.error = Some(err),
+                }
+                cx.notify();
+            }
             AppEvent::Notice(Ok(msg)) => {
                 self.notice.text = Some(msg);
                 cx.notify();

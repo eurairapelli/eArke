@@ -252,6 +252,7 @@ impl Explorer {
         self.poll_pending_rename(window, cx);
         self.poll_too_big_ask(window, cx);
         self.poll_admin_ask(window, cx);
+        self.poll_phone_storage(window, cx);
         self.poll_properties_ask(window, cx);
         self.poll_conflict_ask(window, cx);
         self.schedule_notice_dismiss(cx);

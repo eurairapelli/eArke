@@ -1,4 +1,4 @@
-//! File operations: copy, cut, paste, delete, rename, new folder.
+﻿//! File operations: copy, cut, paste, delete, rename, new folder.
 //!
 //! The UI thread only decides what to do and handles the result. The work itself
 //! (IFileOperation, system clipboard) always runs on a background thread through `Shell`.
@@ -250,7 +250,7 @@ pub(crate) struct Renaming {
     /// Why the typed name can't be used, shown right under the box like Explorer's balloon.
     /// Set while typing for problems more typing can't fix, and by Enter for everything else.
     pub(crate) problem: Option<NameError>,
-    /// A file just made by "New file…": the whole name is typed over, so a new extension is what
+    /// A file just made by "New fileâ€¦": the whole name is typed over, so a new extension is what
     /// the user asked for and isn't confirmed.
     pub(crate) fresh: bool,
     /// The extension left out of the box while "Show file extensions" is off (`.docx`, with its
@@ -294,7 +294,7 @@ pub(crate) struct OpFollowUp {
     /// Select them only if the selection still points at them: another item clicked meanwhile
     /// keeps the selection (a rename, #874).
     select_if_still: bool,
-    /// Start renaming once this item appears (new folder); `true`: a file from "New file…", whose
+    /// Start renaming once this item appears (new folder); `true`: a file from "New fileâ€¦", whose
     /// whole name is selected.
     rename: Option<(Arc<str>, bool)>,
     /// After delete: deleted names and the old cursor index. Once they leave the list, select the
@@ -364,12 +364,12 @@ pub(crate) enum NewItem {
     Folder,
     /// "New text document": `New Text Document.txt`, renamed with the stem selected.
     TextFile,
-    /// "New file…" on a folder: the same file, renamed with the whole name selected so any name
+    /// "New fileâ€¦" on a folder: the same file, renamed with the whole name selected so any name
     /// and extension can be typed.
     File,
 }
 
-/// "New folder…" / "New file…" on a folder item, waiting for that folder to be listed.
+/// "New folderâ€¦" / "New fileâ€¦" on a folder item, waiting for that folder to be listed.
 pub(crate) struct PendingCreate {
     kind: NewItem,
     /// The folder to create in.
@@ -408,7 +408,7 @@ impl Running {
 }
 
 /// What file operations wait to see in the listing: an item to rename once it shows up (a new
-/// folder or file, a finished archive), a "New folder…" on a folder item waiting for that
+/// folder or file, a finished archive), a "New folderâ€¦" on a folder item waiting for that
 /// folder's listing, and deleted items to be gone before the one at their place is selected.
 /// Only this module reads it; going to another folder forgets it all, and Compress names its
 /// archive.
@@ -419,7 +419,7 @@ pub(super) struct Awaited {
     /// A finished compression's archive: renamed once it is listed, unless the user is typing
     /// somewhere else by then (#409).
     rename_after_compress: Option<Arc<str>>,
-    /// "New folder…" / "New file…" on a folder item, waiting for that folder's listing.
+    /// "New folderâ€¦" / "New fileâ€¦" on a folder item, waiting for that folder's listing.
     create: Option<PendingCreate>,
     /// After delete, wait for the items to disappear, then select the item at the old position.
     reselect: Option<(Vec<Arc<str>>, usize)>,
@@ -1048,7 +1048,7 @@ impl Explorer {
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(CHANGE_NOTICE_WAIT).await;
             let _ = this.update(cx, |this, cx| {
-                let Some(model) = this.model.as_ref() else {
+                let Some(model) = self.model.as_ref() else {
                     return;
                 };
                 if model.generation == generation && model.version == version {
@@ -1061,6 +1061,45 @@ impl Explorer {
             });
         })
         .detach();
+    }
+}
+/// Copying or moving to a phone's root: the storages to choose from, waiting for the dialog
+/// (asked during render, once no other dialog is open).
+pub(crate) struct PhoneStorageAsk {
+    /// The copy or move, with its destination still the root.
+    pub(crate) op: FileOp,
+    pub(crate) follow: OpFollowUp,
+    pub(crate) root: arke_core::remote::RemoteUrl,
+    /// The storages the phone lists, by the names it shows.
+    pub(crate) storages: Vec<String>,
+    /// The storage the keyboard is on, and the one the dialog starts on.
+    pub(crate) selected: usize,
+}
+
+impl PhoneStorageAsk {
+    /// Where the chosen storage puts the items.
+    pub(crate) fn chosen_dest(&self) -> Option<PathBuf> {
+        self.storages
+            .get(self.selected)
+            .map(|name| self.root.join(name).to_path())
+    }
+}
+
+/// A copy or move to a phone's root, whose storages must be chosen first.
+fn phone_root(op: &FileOp) -> Option<arke_core::remote::RemoteUrl> {
+    let (FileOp::Copy { dest, .. } | FileOp::Move { dest, .. }) = op else {
+        return None;
+    };
+    let url = arke_core::remote::RemoteUrl::from_path(dest)?;
+    (url.scheme.is_mtp() && url.path == "/").then_some(url)
+}
+
+/// `op` with its destination changed to `dest`.
+pub(crate) fn into_dest(op: FileOp, dest: PathBuf) -> FileOp {
+    match op {
+        FileOp::Copy { sources, .. } => FileOp::Copy { sources, dest },
+        FileOp::Move { sources, .. } => FileOp::Move { sources, dest },
+        op => op,
     }
 }
 
@@ -1247,7 +1286,7 @@ impl Explorer {
             .collect()
     }
 
-    // ───────────────────────── Clipboard ─────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Clipboard â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// Ctrl+C: the text selected in the preview while there is some (#273), else the files.
     pub(super) fn copy_files(&mut self, _: &CopyFiles, _: &mut Window, cx: &mut Context<Self>) {
@@ -1607,7 +1646,7 @@ impl Explorer {
         cx.notify();
     }
 
-    // ───────────────────────── Dual pane ─────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Dual pane â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// Alt+C: copy to the other pane.
     pub(super) fn copy_to_peer(
@@ -1768,7 +1807,7 @@ impl Explorer {
         cx.notify();
     }
 
-    // ───────────────────────── Delete ─────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Delete â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     pub(super) fn delete_files(
         &mut self,
@@ -1899,7 +1938,7 @@ impl Explorer {
         }
     }
 
-    // ───────────────────────── Rename and new folder ─────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Rename and new folder â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     pub(super) fn rename_file(
         &mut self,
@@ -1949,7 +1988,7 @@ impl Explorer {
         self.start_rename_as(name, false, window, cx);
     }
 
-    /// `fresh`: a file just made by "New file…": the whole name is selected, extension and all.
+    /// `fresh`: a file just made by "New fileâ€¦": the whole name is selected, extension and all.
     fn start_rename_as(
         &mut self,
         name: Arc<str>,
@@ -2371,7 +2410,7 @@ impl Explorer {
         self.run_op(op, follow, cx);
     }
 
-    /// "New folder…" / "New file…" on a folder item: creates it inside that folder. In the tree
+    /// "New folderâ€¦" / "New fileâ€¦" on a folder item: creates it inside that folder. In the tree
     /// the folder opens in place and the new row is renamed there; elsewhere the folder is opened
     /// first, like Explorer's new items. Waits for the folder's listing so the name is free.
     pub(super) fn new_item_in(&mut self, kind: NewItem, dir: &Path, cx: &mut Context<Self>) {
@@ -2631,7 +2670,7 @@ impl Explorer {
         }
     }
 
-    // ───────────────────────── Undo ─────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Undo â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// Ctrl+Z: undoes the last file operation from any tab. Restored items in the current folder
     /// get selected.
@@ -2720,7 +2759,7 @@ impl Explorer {
         cx.notify();
     }
 
-    // ───────────────────────── Execution and results ─────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Execution and results â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// Starts tracking an operation's progress (drawn by Arke instead of the Windows progress
     /// dialog).
@@ -2982,6 +3021,31 @@ impl Explorer {
     }
 
     pub(crate) fn run_op(&mut self, op: FileOp, follow: OpFollowUp, cx: &mut Context<Self>) {
+        // A phone's root holds storages, not files: ask which one, then run the copy or move
+        // there. Reading the storages goes to the phone, so it happens off the UI thread.
+        if let Some(root) = phone_root(&op) {
+            let remotes = Arc::clone(&self.services.remotes);
+            let tx = self.events_tx.clone();
+            spawn_thread("phone-storages", move || {
+                let result = remotes
+                    .list(&root)
+                    .map(|entries| {
+                        entries
+                            .into_iter()
+                            .filter(arke_core::Entry::is_dir_like)
+                            .map(|entry| entry.name.to_string())
+                            .collect::<Vec<_>>()
+                    })
+                    .map_err(|err| err.to_string());
+                let _ = tx.send(AppEvent::PhoneStorages {
+                    op,
+                    follow: Box::new(follow),
+                    root,
+                    result,
+                });
+            });
+            return;
+        }
         let env = self.job_env(false, cx);
         let tx = self.events_tx.clone();
         self.running.start();
@@ -3343,6 +3407,49 @@ mod tests {
         );
         assert_eq!(batch_names("x", &["", ""]), ["x (1)", "x (2)"]);
         assert_eq!(batch_names("x", &["", ".jpg"]), ["x", "x.jpg"]);
+    }
+
+    /// A copy or move to a phone's root asks for a storage; the chosen one is where the items
+    /// then go. Other folders, and servers, are left alone.
+    #[test]
+    fn a_phone_root_copy_chooses_a_storage() {
+        let copy = FileOp::Copy {
+            sources: vec![PathBuf::from(r"C:\a\b.txt")],
+            dest: PathBuf::from("mtp://phone"),
+        };
+        let root = phone_root(&copy).expect("the phone's root");
+        assert_eq!(root.host, "phone");
+        assert!(
+            phone_root(&FileOp::Move {
+                sources: vec![PathBuf::from(r"C:\a\b.txt")],
+                dest: PathBuf::from("mtp://phone/Internal"),
+            })
+            .is_none()
+        );
+        assert!(
+            phone_root(&FileOp::Copy {
+                sources: vec![PathBuf::from(r"C:\a\b.txt")],
+                dest: PathBuf::from(r"C:\a"),
+            })
+            .is_none()
+        );
+        let ask = PhoneStorageAsk {
+            op: copy,
+            follow: OpFollowUp::default(),
+            root,
+            storages: vec!["Internal".into(), "SD card".into()],
+            selected: 1,
+        };
+        let dest = ask.chosen_dest().expect("the chosen storage");
+        assert_eq!(dest, PathBuf::from("mtp://phone/SD card"));
+        let moved = into_dest(ask.op, dest.clone());
+        assert_eq!(
+            moved,
+            FileOp::Copy {
+                sources: vec![PathBuf::from(r"C:\a\b.txt")],
+                dest,
+            }
+        );
     }
 
     #[test]
