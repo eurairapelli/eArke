@@ -339,6 +339,12 @@ impl Explorer {
             self.navigate(path.clone(), arke_core::NavKind::New, cx);
             return;
         }
+        if self.archive.is_some()
+            && let Some((path, false)) = targets.first()
+        {
+            self.open_archive_entry(path.clone());
+            return;
+        }
         // Multiple selection: open all files at once (#747). Only one folder could be entered,
         // so folders are ignored.
         let files = targets

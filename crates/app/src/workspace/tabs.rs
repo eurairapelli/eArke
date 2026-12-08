@@ -62,6 +62,32 @@ impl Workspace {
         self.insert_tab(path, at, activate, window, cx);
     }
 
+    /// Opens an archive in a tab of its own, showing its contents (#515). An archive already
+    /// showing is brought forward instead.
+    pub(crate) fn open_archive_tab(
+        &mut self,
+        file: PathBuf,
+        activate: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some((tab, pane)) = self.tab_showing(&file, cx) {
+            if activate {
+                self.activate_pane(tab, pane, window, cx);
+            } else {
+                self.flash_tab(tab, cx);
+            }
+            return;
+        }
+        let parent = file
+            .parent()
+            .map_or_else(crate::app_windows::home_folder, Path::to_path_buf);
+        let at = self.tabs.len();
+        let ix = self.insert_tab(parent, at, activate, window, cx);
+        let view = self.tabs[ix].view().clone();
+        view.update(cx, |view, cx| view.open_archive(file, cx));
+    }
+
     /// "Open in new tab" and the like: with one tab per folder (a setting, on by default), a tab
     /// already showing `path` comes forward instead of a second one opening. Asked for in the
     /// background (middle click), that tab stays where it is: a run of middle clicks isn't

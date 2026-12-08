@@ -2060,6 +2060,61 @@ list.failed_edit:
   ru: "Изменить путь (Ctrl+L)"
   fr: "Modifier le chemin (Ctrl+L)"
   ko: "경로 편집 (Ctrl+L)"
+archive.read_only:
+  en: "Archive contents are read-only for now: open a file, or extract the archive to change it"
+  zh-TW: "壓縮檔內容目前為唯讀：可開啟檔案，或解壓縮後再修改"
+  zh-CN: "压缩包内容目前为只读：可打开文件，或解压后再修改"
+  de: "Archivinhalte sind vorerst schreibgeschützt: eine Datei öffnen oder das Archiv zum Ändern entpacken"
+  es: "El contenido del archivo es de solo lectura por ahora: abra un archivo o extraiga el archivo comprimido para cambiarlo"
+  pt-BR: "O conteúdo do arquivo é somente leitura por enquanto: abra um arquivo ou extraia o arquivo para alterá-lo"
+  ja: "アーカイブの内容は今のところ読み取り専用です。ファイルを開くか、展開してから変更してください"
+  ru: "Содержимое архива пока доступно только для чтения: откройте файл или распакуйте архив, чтобы изменить его"
+  fr: "Le contenu de l'archive est en lecture seule pour l'instant : ouvrez un fichier ou extrayez l'archive pour la modifier"
+  ko: "압축 파일 내용은 현재 읽기 전용입니다. 파일을 열거나 압축을 푼 뒤 변경하세요"
+archive.entry_missing:
+  en: "“%{name}” is no longer in the archive"
+  zh-TW: "「%{name}」已不在壓縮檔中"
+  zh-CN: "“%{name}”已不在压缩包中"
+  de: "„%{name}“ ist nicht mehr im Archiv"
+  es: "“%{name}” ya no está en el archivo"
+  pt-BR: "“%{name}” não está mais no arquivo"
+  ja: "「%{name}」はアーカイブにありません"
+  ru: "«%{name}» больше нет в архиве"
+  fr: "« %{name} » n'est plus dans l'archive"
+  ko: "“%{name}”이(가) 더 이상 압축 파일에 없습니다"
+list.failed_denied_hint:
+  en: "Windows doesn't allow Arke to open this folder. Its permissions can be changed in Properties, or open it in File Explorer to continue with Windows' prompt."
+  zh-TW: "Windows 不允許 Arke 開啟此資料夾。可在「屬性」中變更權限，或在檔案總管中開啟並依 Windows 提示繼續。"
+  zh-CN: "Windows 不允许 Arke 打开此文件夹。可在“属性”中更改权限，或在文件资源管理器中打开并按 Windows 提示继续。"
+  de: "Windows erlaubt Arke nicht, diesen Ordner zu öffnen. Die Berechtigungen lassen sich in den Eigenschaften ändern; alternativ im Datei-Explorer öffnen und der Windows-Abfrage folgen."
+  es: "Windows no permite que Arke abra esta carpeta. Los permisos se pueden cambiar en Propiedades, o ábrala en el Explorador de archivos y siga el aviso de Windows."
+  pt-BR: "O Windows não permite que o Arke abra esta pasta. As permissões podem ser alteradas em Propriedades, ou abra-a no Explorador de Arquivos e siga o aviso do Windows."
+  ja: "Windows が Arke にこのフォルダーを開くことを許可していません。プロパティでアクセス許可を変更するか、エクスプローラーで開いて Windows の確認に従ってください。"
+  ru: "Windows не разрешает Arke открыть эту папку. Права можно изменить в «Свойствах» или открыть папку в Проводнике и продолжить по запросу Windows."
+  fr: "Windows n'autorise pas Arke à ouvrir ce dossier. Les autorisations se modifient dans Propriétés, ou ouvrez-le dans l'Explorateur de fichiers et suivez l'invite de Windows."
+  ko: "Windows에서 Arke가 이 폴더를 열도록 허용하지 않습니다. 속성에서 권한을 변경하거나 파일 탐색기에서 열어 Windows 안내를 따르세요."
+list.failed_properties:
+  en: Properties
+  zh-TW: 屬性
+  zh-CN: 属性
+  de: Eigenschaften
+  es: Propiedades
+  pt-BR: Propriedades
+  ja: プロパティ
+  ru: "Свойства"
+  fr: "Propriétés"
+  ko: "속성"
+list.failed_explorer:
+  en: Open in File Explorer
+  zh-TW: 在檔案總管中開啟
+  zh-CN: 在文件资源管理器中打开
+  de: Im Datei-Explorer öffnen
+  es: Abrir en el Explorador de archivos
+  pt-BR: Abrir no Explorador de Arquivos
+  ja: エクスプローラーで開く
+  ru: "Открыть в Проводнике"
+  fr: "Ouvrir dans l’Explorateur de fichiers"
+  ko: "파일 탐색기에서 열기"
 list.cannot_show:
   en: This location can't be shown
   zh-TW: 無法顯示這個位置

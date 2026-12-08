@@ -25,6 +25,7 @@ mod menu;
 pub(crate) use menu::{
     ContextMenu as ContextMenuForTest, MenuCommand, MenuEntry as MenuEntryForTest,
 };
+mod archive;
 mod bar_layout;
 mod checks;
 mod cloud;
@@ -423,6 +424,17 @@ pub(crate) enum AppEvent {
     ExtractProgress {
         job: u64,
         progress: arke_core::archive::ExtractProgress,
+    },
+    /// An archive's contents were listed for browsing (#515).
+    ArchiveListing {
+        generation: u64,
+        /// The virtual path shown (`C:\a.zip\sub`).
+        path: PathBuf,
+        file: PathBuf,
+        kind: arke_core::archive::ArchiveKind,
+        /// `/`-separated folder in the archive; empty at the root.
+        folder: String,
+        result: Result<arke_core::archive::ArchiveListing, arke_core::archive::ArchiveError>,
     },
     /// One subfolder's size finished (None if unreadable).
     FolderSize {
@@ -941,6 +953,8 @@ pub(crate) struct Explorer {
     /// re-sort the list under it: each re-sort scrolls it back into view (#161).
     arrival_focus: Option<Arc<str>>,
     scroll: UniformListScrollHandle,
+    /// Browsing an archive's contents as a read-only folder (#515).
+    archive: Option<archive::Archive>,
     /// The mouse wheel gliding the list (#1070).
     smooth: smooth::SmoothScroll,
     list_focus: FocusHandle,
@@ -1342,6 +1356,7 @@ impl Explorer {
             scroll_to_cursor: None,
             arrival_focus: None,
             scroll: UniformListScrollHandle::new(),
+            archive: None,
             smooth: smooth::SmoothScroll::new(),
             list_focus,
             path_bar: path_bar::PathBar::new(path_input),

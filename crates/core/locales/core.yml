@@ -740,6 +740,17 @@ archive.unsupported_method:
   ru: "Сжато методом %{method}, который Arke не может прочитать"
   fr: "Compressé avec %{method}, qu'Arke ne peut pas lire"
   ko: "%{method}(으)로 압축되어 있어 Arke에서 읽을 수 없습니다"
+archive.entry_unsupported:
+  en: "This %{format} archive can't open a single file yet; extract it first"
+  zh-TW: "這個 %{format} 壓縮檔尚無法直接開啟單一檔案；請先解壓縮"
+  zh-CN: "这个 %{format} 压缩包暂无法直接打开单个文件；请先解压"
+  de: "Dieses %{format}-Archiv kann noch keine einzelne Datei öffnen; zuerst entpacken"
+  es: "Este archivo %{format} aún no puede abrir un solo archivo; extráigalo primero"
+  pt-BR: "Este arquivo %{format} ainda não abre um único arquivo; extraia-o primeiro"
+  ja: "この %{format} アーカイブはまだ単一ファイルを開けません。先に展開してください"
+  ru: "Этот архив %{format} пока не открывает отдельные файлы; сначала распакуйте его"
+  fr: "Cette archive %{format} ne peut pas encore ouvrir un fichier seul ; extrayez-la d'abord"
+  ko: "이 %{format} 압축 파일은 아직 단일 파일을 열 수 없습니다. 먼저 압축을 푸세요"
 archive.system_missing:
   en: "Opening %{format} files needs Windows 11 version 23H2 or later"
   zh-TW: "開啟 %{format} 檔需要 Windows 11 23H2 以上版本"

@@ -237,9 +237,27 @@ pub(crate) fn open_explorer_window(
         asked => (asked, None),
     };
     if let Some(asked) = asked {
-        let path = match &asked.target {
-            Target::Folder(path) => path.clone(),
-            Target::Home | Target::RecycleBin => home_folder(),
+        // A file association on an archive opens its contents, not the temp extraction Windows
+        // would otherwise make of it (#1063, #1071).
+        let archive = match &asked.target {
+            Target::Folder(path)
+                if path.is_file()
+                    && path
+                        .file_name()
+                        .and_then(|name| name.to_str())
+                        .and_then(arke_core::archive::archive_kind)
+                        .is_some() =>
+            {
+                Some(path.clone())
+            }
+            _ => None,
+        };
+        let path = match (&asked.target, &archive) {
+            (Target::Folder(path), Some(_)) => path
+                .parent()
+                .map_or_else(home_folder, std::path::Path::to_path_buf),
+            (Target::Folder(path), None) => path.clone(),
+            (Target::Home | Target::RecycleBin, _) => home_folder(),
         };
         let restored = place.and_then(|p| restored_bounds(p, cx));
         let start = WindowStart {
@@ -255,7 +273,12 @@ pub(crate) fn open_explorer_window(
         let wait_for_session = first_window && !loaded && bench.is_none();
         let handle = open_workspace_window(cx, services, start, bench, started_at, received)?;
         let _ = handle.update(cx, |workspace, window, cx| {
-            workspace.show_taken_over(asked.target, asked.select, window, cx);
+            if let Some(archive) = archive {
+                let view = workspace.active_view().clone();
+                view.update(cx, |view, cx| view.open_archive(archive, cx));
+            } else {
+                workspace.show_taken_over(asked.target, asked.select, window, cx);
+            }
             if let Some(pinned) = &pinned {
                 workspace.restore_session_before(pinned, window, cx);
             }

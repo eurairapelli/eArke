@@ -531,6 +531,30 @@ impl Explorer {
         }
     }
 
+    /// The menu of an archive's contents (#515): read-only, so only what browsing needs. The
+    /// archive itself is opened with a double-click; entries open by extracting one to the temp
+    /// folder.
+    fn archive_menu(&self, targets: &[(PathBuf, bool)]) -> Vec<MenuEntry> {
+        use MenuCommand as C;
+        if targets.is_empty() {
+            return vec![
+                self.view_submenu(),
+                self.sort_submenu(),
+                item(lab("refresh", t!("menu.refresh")), Some("F5"), C::Refresh),
+            ];
+        }
+        let mut entries = Vec::new();
+        if let Some((_, false)) = targets.first() {
+            entries.push(item(lab("open", t!("menu.open")), Some("Enter"), C::Open));
+        }
+        entries.push(item(
+            lab("copy_path", t!("menu.copy_path")),
+            None,
+            C::CopyPath,
+        ));
+        entries
+    }
+
     #[expect(
         clippy::too_many_lines,
         reason = "One section per menu kind (background, single, multi), listed top to bottom as on screen"
@@ -545,6 +569,9 @@ impl Explorer {
         new_list: Option<&NewList>,
     ) -> Vec<MenuEntry> {
         use MenuCommand as C;
+        if self.archive.is_some() {
+            return self.archive_menu(targets);
+        }
         if targets.is_empty() {
             // Folder, Shortcut and the file types programs register, as in File Explorer (#735).
             let none = NewList::default();

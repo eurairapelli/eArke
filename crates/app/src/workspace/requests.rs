@@ -35,6 +35,16 @@ impl Workspace {
         use arke_core::takeover::Target;
         match target {
             Target::Folder(path) => {
+                if path.is_file()
+                    && path
+                        .file_name()
+                        .and_then(|name| name.to_str())
+                        .and_then(arke_core::archive::archive_kind)
+                        .is_some()
+                {
+                    self.open_archive_tab(path, true, window, cx);
+                    return;
+                }
                 if let Some((tab, pane)) = self.tab_showing(&path, cx) {
                     self.activate_pane(tab, pane, window, cx);
                     self.active_view()

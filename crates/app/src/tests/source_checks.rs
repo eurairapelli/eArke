@@ -701,6 +701,10 @@ const SHARED_STATE: &[(&str, &str)] = &[
         "process start time for timing logs; set once",
     ),
     (
+        "explorer/archive.rs NEXT_TEMP",
+        "id counter for temp extractions; never drawn",
+    ),
+    (
         "explorer/columns.rs NEXT_LISTING",
         "id counter; never drawn",
     ),

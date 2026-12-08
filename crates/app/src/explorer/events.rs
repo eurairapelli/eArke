@@ -113,6 +113,16 @@ impl Explorer {
                 self.select_in_folder(&dir, names, cx);
             }
             AppEvent::Search(results) => self.handle_search(results, cx),
+            AppEvent::ArchiveListing {
+                generation,
+                path,
+                file,
+                kind,
+                folder,
+                result,
+            } => {
+                self.handle_archive_listing(generation, path, file, kind, folder, result, cx);
+            }
             AppEvent::ClipboardSet {
                 result,
                 cut,
@@ -484,7 +494,7 @@ impl Explorer {
     }
 
     /// The folder asked for can't be listed: stay put and say why (or show the error page).
-    fn list_failed(
+    pub(super) fn list_failed(
         &mut self,
         path: PathBuf,
         error: String,
@@ -614,7 +624,12 @@ impl Explorer {
     }
 
     /// Returns whether the history recorded a step (a new folder, not back, forward or refresh).
-    fn commit_navigation(&mut self, pending: PendingNav, path: &Path, sorted_by: SortSpec) -> bool {
+    pub(super) fn commit_navigation(
+        &mut self,
+        pending: PendingNav,
+        path: &Path,
+        sorted_by: SortSpec,
+    ) -> bool {
         self.failed = None;
         let previous = self.model.as_ref().map(|m| m.path.clone());
         // Where the pane was: the page over it, else the folder.

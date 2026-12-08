@@ -684,6 +684,16 @@ impl Explorer {
         }
         if is_dir {
             self.navigate(path, NavKind::New, cx);
+        } else if self.archive.is_some() {
+            // A file inside the archive shown: open it from a temp extraction (#515).
+            self.open_archive_entry(path);
+        } else if path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .and_then(arke_core::archive::archive_kind)
+            .is_some()
+        {
+            self.open_archive(path, cx);
         } else {
             self.open_file(path, cx);
         }
