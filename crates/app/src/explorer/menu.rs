@@ -211,6 +211,8 @@ pub(crate) enum MenuCommand {
         session: u64,
         id: u32,
     },
+    /// A command from `commands.json`, by its place in the list.
+    Custom(usize),
     /// A pinned Windows command known to show here, drawn before its source has answered
     /// (#278), by index in the menu's `coming` list. Clicked, it runs once the source is in.
     PinPending(usize),

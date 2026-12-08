@@ -1107,6 +1107,28 @@ notice.recycled_other:
   ru: "В корзину перемещено элементов: %{count}"
   fr: "%{count} éléments déplacés vers la Corbeille"
   ko: "항목 %{count}개를 휴지통으로 이동했습니다"
+notice.recycled_few:
+  en: "Moved %{count} items to Recycle Bin"
+  zh-TW: "已將 %{count} 個項目移到資源回收筒"
+  zh-CN: "已将 %{count} 个项目移到回收站"
+  de: "%{count} Elemente in den Papierkorb verschoben"
+  es: "%{count} elementos movidos a la Papelera de reciclaje"
+  pt-BR: "%{count} itens movidos para a Lixeira"
+  ja: "%{count} 個の項目をごみ箱に移動しました"
+  ru: Перемещено в Корзину %{count} элемента
+  fr: "%{count} éléments déplacés vers la Corbeille"
+  ko: "항목 %{count}개를 휴지통으로 이동했습니다"
+custom_command.failed:
+  en: "Couldn't run “%{name}”: %{error}"
+  zh-TW: "無法執行「%{name}」：%{error}"
+  zh-CN: "无法运行“%{name}”：%{error}"
+  de: "„%{name}“ konnte nicht gestartet werden: %{error}"
+  es: "No se pudo ejecutar “%{name}”: %{error}"
+  pt-BR: "Não foi possível executar “%{name}”: %{error}"
+  ja: "「%{name}」を実行できませんでした: %{error}"
+  ru: "Не удалось запустить «%{name}»: %{error}"
+  fr: "Impossible de lancer « %{name} » : %{error}"
+  ko: "“%{name}”을(를) 실행할 수 없습니다: %{error}"
 error.open_failed:
   en: "Couldn't open %{name}: %{error}"
   zh-TW: 無法開啟 %{name}：%{error}

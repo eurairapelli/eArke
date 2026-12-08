@@ -254,6 +254,10 @@ impl Explorer {
 
     /// The menu for the selected items (or the folder background), with its Windows menu and
     /// pinned commands' sources asked for.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the menu's pieces gathered in one place before searching fills them"
+    )]
     fn make_context_menu(
         &mut self,
         position: Point<Pixels>,
@@ -308,6 +312,38 @@ impl Explorer {
             net_search,
             new_list.as_ref(),
         );
+        // The user's own commands (`commands.json`), after the built-in ones. An archive's
+        // virtual paths aren't real files, so they get none.
+        if self.archive.is_none() {
+            let current = self
+                .current_path()
+                .map(|path| vec![(path.to_path_buf(), true)]);
+            let command_targets: &[(PathBuf, bool)] = if targets.is_empty() {
+                current.as_deref().unwrap_or(&[])
+            } else {
+                targets.as_slice()
+            };
+            let commands = crate::custom_commands::CommandStore::global(cx);
+            let matching: Vec<(usize, String)> = commands
+                .read(cx)
+                .commands()
+                .iter()
+                .enumerate()
+                .filter(|(_, command)| {
+                    !command_targets.is_empty()
+                        && command_targets
+                            .iter()
+                            .all(|(path, is_dir)| command.matches(path, *is_dir))
+                })
+                .map(|(ix, command)| (ix, command.name.clone()))
+                .collect();
+            if !matching.is_empty() {
+                entries.push(MenuEntry::Separator);
+                for (ix, name) in matching {
+                    entries.push(item(name, None, MenuCommand::Custom(ix)));
+                }
+            }
+        }
         if let Some(kept) = cloud {
             add_cloud_items(&mut entries, kept);
         }

@@ -70,6 +70,7 @@ mod cli;
 mod cloud_places;
 mod commands;
 mod crashlog;
+mod custom_commands;
 mod explorer;
 mod external;
 mod finish_first;
@@ -479,6 +480,15 @@ fn app_main(mut args: Args) {
                 None
             } else {
                 folder_views::default_path()
+            },
+            cx,
+        );
+        // The user's own context-menu commands, from commands.json
+        custom_commands::CommandStore::init(
+            if bench.is_some() {
+                None
+            } else {
+                custom_commands::default_path()
             },
             cx,
         );

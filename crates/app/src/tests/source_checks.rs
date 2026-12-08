@@ -1262,6 +1262,10 @@ const NOT_DRAWN: &[(&str, &str)] = &[
         "progress toast delays; each one's timer notifies its view",
     ),
     (
+        "custom_commands.rs GlobalCommands",
+        "holds the CommandStore entity, read when a context menu opens",
+    ),
+    (
         "quick_access.rs State",
         "when Quick Access was last read; never drawn",
     ),

@@ -231,6 +231,44 @@ and `null` for a folder, or when the index doesn't know it. No match is an empty
 `move_to_peer`. They change files, so `run` replies `not_allowed` and `commands` doesn't list
 them. Commands added later that change files are left out the same way.
 
+## Custom commands
+
+Programs of your own can sit in Arke's context menu. They are listed in
+`%APPDATA%\Arke\commands.json`, next to `settings.json`; Arke reads it at startup (restart after
+editing it).
+
+```json
+{
+  "commands": [
+    {
+      "name": "Open in Visual Studio Code",
+      "program": "code.exe",
+      "arguments": ["{path}"],
+      "extensions": ["txt", "md", "json"],
+      "scope": "files"
+    },
+    {
+      "name": "Open terminal here",
+      "program": "wt.exe",
+      "arguments": ["-d", "{dir}"],
+      "scope": "folders"
+    }
+  ]
+}
+```
+
+- `name` is the menu row. `program` is an executable name (found on `PATH`) or a full path.
+- `arguments` is a list; each one may use `{path}` (the item), `{dir}` (its folder, or the folder
+  itself), `{name}` (its file name) and `{stem}` (the name without its extension).
+- `extensions` limits a file command to those extensions, with or without the dot; leave it out
+  for every file.
+- `scope` is `files` (the default), `folders` or `both`.
+- With several items selected, the program runs once for each one. In the background menu it runs
+  for the folder shown.
+- Arke starts the program directly: there is no shell, so no quoting or command chaining is
+  interpreted. It learns of nothing but a failure to start it.
+- A command never appears inside an archive, whose entries aren't real paths.
+
 ## Examples
 
 ### AutoHotkey v2
