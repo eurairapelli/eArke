@@ -10,7 +10,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use arke_core::archive::{
-    ArchiveError, ArchiveKind, ArchiveListing, archive_kind, extract_entry, list, list_path,
+    ArchiveError, ArchiveKind, ArchiveListing, archive_kind, extract_entry, extract_entry_path,
+    list, list_path,
 };
 use arke_core::{Entry, EntryKind, Gen, NavKind};
 use gpui::{Context, SharedString};
@@ -43,6 +44,33 @@ fn temp_name(name: &str) -> String {
 }
 
 static NEXT_TEMP: AtomicU64 = AtomicU64::new(1);
+
+/// Extracts one entry for browsing: from `fs` (a server or the fake one included), or from the
+/// disk for the kinds Windows' libarchive reads (RAR and the compressed tars).
+fn extract_one(
+    fs: &dyn arke_core::Fs,
+    kind: ArchiveKind,
+    file: &Path,
+    inside: &str,
+    dest: &Path,
+    decode: &dyn Fn(&[u8]) -> String,
+) -> Result<bool, ArchiveError> {
+    if kind.needs_path() {
+        if arke_core::remote::is_remote(file) {
+            return Err(ArchiveError::NeedsFile {
+                format: kind.label(),
+            });
+        }
+        return extract_entry_path(kind, file, inside, dest, decode);
+    }
+    match fs.open(file) {
+        Ok(reader) => extract_entry(kind, reader, inside, dest, decode),
+        Err(source) => Err(ArchiveError::Open {
+            path: file.to_path_buf(),
+            source,
+        }),
+    }
+}
 
 /// A safe relative destination for an entry's path: every component is made a legal Windows file
 /// name, and `.`/`..` are refused (an archive can hold either).
@@ -276,13 +304,7 @@ impl Explorer {
             }
             let dest = dir.join(temp_name(&name));
             let decode = |bytes: &[u8]| shell.decode_ansi(bytes);
-            let result = match fs.open(&file) {
-                Ok(reader) => extract_entry(kind, reader, &inside, &dest, &decode),
-                Err(source) => Err(ArchiveError::Open {
-                    path: file.clone(),
-                    source,
-                }),
-            };
+            let result = extract_one(fs.as_ref(), kind, &file, &inside, &dest, &decode);
             match result {
                 Ok(true) => {
                     if let Err(error) = shell.open(&dest, None) {
@@ -411,13 +433,7 @@ impl Explorer {
                 if !done.insert(dest.clone()) {
                     continue;
                 }
-                let result = match fs.open(&file) {
-                    Ok(reader) => extract_entry(kind, reader, inside, &dest, &decode),
-                    Err(source) => Err(ArchiveError::Open {
-                        path: file.clone(),
-                        source,
-                    }),
-                };
+                let result = extract_one(fs.as_ref(), kind, &file, inside, &dest, &decode);
                 match result {
                     Ok(true) => {}
                     Ok(false) => {

@@ -1085,6 +1085,31 @@ pub fn extract_entry(
     }
 }
 
+/// [`extract_entry`] for an archive on disk, including the kinds read by Windows' libarchive
+/// (RAR and the xz / bzip2 / zstd tars), which need the file itself.
+pub fn extract_entry_path(
+    kind: ArchiveKind,
+    archive: &Path,
+    entry: &str,
+    dest: &Path,
+    decode_legacy: &dyn Fn(&[u8]) -> String,
+) -> Result<bool, ArchiveError> {
+    crate::fs::debug_assert_not_ui_thread("extract_entry_path", archive);
+    if kind.needs_path() {
+        return system::extract_entry(kind, archive, entry, dest, decode_legacy);
+    }
+    let file = File::open(archive).map_err(|source| ArchiveError::Open {
+        path: archive.to_path_buf(),
+        source,
+    })?;
+    let source = if matches!(kind, ArchiveKind::Zip | ArchiveKind::SevenZip) {
+        Source::open(file, archive, kind)?
+    } else {
+        Source::Plain(file)
+    };
+    extract_entry(kind, BufReader::new(source), entry, dest, decode_legacy)
+}
+
 fn extract_tar_entry(
     reader: impl Read,
     entry: &str,
@@ -2900,10 +2925,17 @@ mod tests {
         )
         .unwrap();
         assert_eq!(fs::read_to_string(dest.join("a.txt")).unwrap(), "xz data");
+        let one = sb.0.join("one.txt");
+        assert!(extract_entry_path(ArchiveKind::TarXz, &path, "a.txt", &one, &fake_big5).unwrap());
+        assert_eq!(fs::read_to_string(one).unwrap(), "xz data");
     }
 
     #[cfg(windows)]
     #[test]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one scenario through the fallback: list, extract, then one entry"
+    )]
     fn tar_exe_fallback_extracts_safely() {
         let Some(tar) = system_tar() else {
             return;
@@ -2931,6 +2963,19 @@ mod tests {
         let dest = sb.0.join("out");
         fs::create_dir_all(&dest).unwrap();
         fs::write(dest.join("keep.txt"), "user data").unwrap();
+        let one = sb.0.join("one.txt");
+        assert!(
+            bsdtar::extract_entry(
+                &tar,
+                ArchiveKind::TarXz,
+                &path,
+                "keep.txt",
+                &one,
+                &fake_big5
+            )
+            .unwrap()
+        );
+        assert_eq!(fs::read_to_string(one).unwrap(), "from archive");
         let cancel = AtomicBool::new(false);
         let seen = Mutex::new(Vec::new());
         let progress = |p: ExtractProgress| seen.lock().push(p);
