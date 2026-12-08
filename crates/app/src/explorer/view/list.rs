@@ -237,8 +237,13 @@ impl Explorer {
         cx: &mut Context<Self>,
     ) -> gpui::Stateful<gpui::Div> {
         // A program opens files dropped on it; it isn't a file inside an expanded folder then.
-        let program = self.drop_program(ix);
-        let drop_dir = if program.is_some() {
+        // An archive is read-only: its entries take neither drags out nor drops in.
+        let program = if self.archive.is_some() {
+            None
+        } else {
+            self.drop_program(ix)
+        };
+        let drop_dir = if program.is_some() || self.archive.is_some() {
             None
         } else {
             self.drop_dir(ix)
@@ -294,12 +299,17 @@ impl Explorer {
     /// A tile: [`Self::item_events`], with the selection background, cursor ring and drop
     /// target drawn on the tile itself. `program`: it is a program that opens files dropped on it
     /// ([`Self::drop_program`]).
+    #[expect(
+        clippy::fn_params_excessive_bools,
+        reason = "selection, cursor, focus and whether the entry can be dragged"
+    )]
     fn item_shell(
         ix: usize,
         is_selected: bool,
         is_cursor: bool,
         focused: bool,
         (drop_dir, program): (Option<(PathBuf, bool)>, Option<PathBuf>),
+        drags: bool,
         cx: &mut Context<Self>,
     ) -> gpui::Stateful<gpui::Div> {
         // A folder or program tile is highlighted itself; a file inside an expanded folder isn't.
@@ -310,7 +320,7 @@ impl Explorer {
                 DropPlace::folder(dir, Role::Tile, Self::drop_tab(cx)).look(look)
             }),
         };
-        Self::item_events(ix, place, cx)
+        Self::item_events(ix, place, drags, cx)
             .rounded(theme::r_8())
             .border_1()
             .border_color(if is_cursor && focused {
@@ -332,9 +342,10 @@ impl Explorer {
     pub(super) fn item_events(
         ix: usize,
         place: Option<DropPlace>,
+        drags: bool,
         cx: &mut Context<Self>,
     ) -> gpui::Stateful<gpui::Div> {
-        Self::item_events_dragging(ix, place, true, cx)
+        Self::item_events_dragging(ix, place, drags, cx)
     }
 
     /// [`Self::item_events`], dragging the item on a press and move only if `drags`.
@@ -822,11 +833,23 @@ impl Explorer {
                                         .child(badge)
                                 });
                         let check = self.tile_check(ix, is_selected, cx);
-                        let drops = (self.drop_dir(ix), self.drop_program(ix));
+                        let drops = if self.archive.is_some() {
+                            (None, None)
+                        } else {
+                            (self.drop_dir(ix), self.drop_program(ix))
+                        };
                         // Where an input method's composition shows (`list_ime.rs`).
                         let ime_anchor =
                             (focused && cursor == Some(ix)).then(|| self.ime_anchor_probe());
-                        Self::item_shell(ix, is_selected, is_cursor, focused, drops, cx)
+                        Self::item_shell(
+                            ix,
+                            is_selected,
+                            is_cursor,
+                            focused,
+                            drops,
+                            self.archive.is_none(),
+                            cx,
+                        )
                             .a11y_item(ix, is_selected, cursor == Some(ix), || {
                                 self.item_a11y_label(entry)
                             })

@@ -4,7 +4,7 @@
 
 use rust_i18n::t;
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -16,6 +16,7 @@ use arke_core::{Entry, EntryKind, Gen, NavKind};
 use gpui::{Context, SharedString};
 
 use super::{AppEvent, Explorer, spawn_thread};
+use crate::shell::ClipboardFiles;
 
 /// Most entries one archive listing keeps: browsing a huge archive stops there (a notice says
 /// so), rather than holding millions of names.
@@ -43,6 +44,22 @@ fn temp_name(name: &str) -> String {
 
 static NEXT_TEMP: AtomicU64 = AtomicU64::new(1);
 
+/// A safe relative destination for an entry's path: every component is made a legal Windows file
+/// name, and `.`/`..` are refused (an archive can hold either).
+fn safe_relative(path: &str) -> Option<PathBuf> {
+    let mut out = PathBuf::new();
+    for part in path.split('/') {
+        if part.is_empty() || part == "." {
+            continue;
+        }
+        if part == ".." {
+            return None;
+        }
+        out.push(temp_name(part));
+    }
+    (!out.as_os_str().is_empty()).then_some(out)
+}
+
 /// The archive whose contents the list shows, and the folder inside it.
 pub(super) struct Archive {
     pub(super) file: PathBuf,
@@ -50,7 +67,7 @@ pub(super) struct Archive {
     /// `/`-separated path in the archive; empty at the root.
     pub(super) folder: String,
     /// The whole listing, kept for later folder steps without rereading the archive.
-    pub(super) _listing: Arc<ArchiveListing>,
+    pub(super) listing: Arc<ArchiveListing>,
 }
 
 /// Where a navigation wants to go inside the open archive.
@@ -80,7 +97,7 @@ impl Explorer {
             file: file.clone(),
             kind,
             folder: String::new(),
-            _listing: Arc::default(),
+            listing: Arc::default(),
         });
         self.navigate(file, NavKind::New, cx);
     }
@@ -189,7 +206,7 @@ impl Explorer {
             file,
             kind,
             folder,
-            _listing: Arc::new(listing),
+            listing: Arc::new(listing),
         });
         let sorted_by = self.list_sort();
         let stepped = self.commit_navigation(pending, &path, sorted_by);
@@ -284,6 +301,159 @@ impl Explorer {
                 }
             }
         });
+    }
+
+    /// Copies (or cuts) the selected entries out of the archive: they are extracted to the temp
+    /// folder first, then put on the clipboard as real files, so any program can paste them.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "builds the extraction plan, extracts, then fills the clipboard"
+    )]
+    pub(super) fn copy_archive_entries(&self, cut: bool, cx: &mut Context<Self>) {
+        let Some(archive) = self.archive.as_ref() else {
+            return;
+        };
+        let selected = self.selected_targets();
+        if selected.is_empty() {
+            return;
+        }
+        let listing = Arc::clone(&archive.listing);
+        // The archive path of each selected item, with where it goes under the temp root and
+        // whether it is a folder.
+        let view = self.view();
+        let mut wanted: BTreeMap<String, (PathBuf, bool)> = BTreeMap::new();
+        let mut top: Vec<String> = Vec::new();
+        for (path, name) in &selected {
+            let Some(rest) = path.strip_prefix(&archive.file).ok() else {
+                continue;
+            };
+            let parts: Option<Vec<String>> = rest
+                .components()
+                .map(|part| match part {
+                    Component::Normal(name) => Some(name.to_string_lossy().into_owned()),
+                    Component::CurDir => Some(String::new()),
+                    _ => None,
+                })
+                .collect();
+            let Some(parts) = parts else {
+                continue;
+            };
+            let inside = parts
+                .into_iter()
+                .filter(|part| !part.is_empty())
+                .collect::<Vec<_>>()
+                .join("/");
+            let is_dir = view.as_ref().is_some_and(|entries| {
+                entries
+                    .iter()
+                    .find(|entry| entry.name == *name)
+                    .is_some_and(Entry::is_dir_like)
+            });
+            let Some(top_rel) = safe_relative(name) else {
+                continue;
+            };
+            top.push(name.to_string());
+            if is_dir {
+                let prefix = format!("{inside}/");
+                wanted.insert(inside, (top_rel.clone(), true));
+                for item in listing
+                    .items
+                    .iter()
+                    .filter(|item| item.path.starts_with(&prefix))
+                {
+                    let Some(sub) = item.path.strip_prefix(&prefix) else {
+                        continue;
+                    };
+                    let Some(rel) = safe_relative(sub) else {
+                        continue;
+                    };
+                    wanted.insert(item.path.clone(), (top_rel.join(rel), item.is_dir));
+                }
+            } else {
+                wanted.insert(inside, (top_rel, false));
+            }
+        }
+        if wanted.is_empty() {
+            return;
+        }
+
+        let file = archive.file.clone();
+        let kind = archive.kind;
+        let fs = Arc::clone(&self.services.fs);
+        let shell = Arc::clone(&self.services.shell);
+        let tx = self.events_tx.clone();
+        spawn_thread("archive-copy", move || {
+            let root = std::env::temp_dir()
+                .join("Arke")
+                .join("clipboard")
+                .join(format!(
+                    "{}-{}",
+                    std::process::id(),
+                    NEXT_TEMP.fetch_add(1, Ordering::Relaxed)
+                ));
+            if let Err(source) = std::fs::create_dir_all(&root) {
+                let error = ArchiveError::Create { path: root, source };
+                let _ = tx.send(AppEvent::Notice(Err(error.to_string())));
+                return;
+            }
+            let decode = |bytes: &[u8]| shell.decode_ansi(bytes);
+            let mut done: HashSet<PathBuf> = HashSet::new();
+            for (inside, (rel, is_dir)) in &wanted {
+                let dest = root.join(rel);
+                if *is_dir {
+                    if let Err(source) = std::fs::create_dir_all(&dest) {
+                        let error = ArchiveError::Create { path: dest, source };
+                        let _ = tx.send(AppEvent::Notice(Err(error.to_string())));
+                        return;
+                    }
+                    continue;
+                }
+                if !done.insert(dest.clone()) {
+                    continue;
+                }
+                let result = match fs.open(&file) {
+                    Ok(reader) => extract_entry(kind, reader, inside, &dest, &decode),
+                    Err(source) => Err(ArchiveError::Open {
+                        path: file.clone(),
+                        source,
+                    }),
+                };
+                match result {
+                    Ok(true) => {}
+                    Ok(false) => {
+                        let _ = tx.send(AppEvent::Notice(Err(t!(
+                            "archive.entry_missing",
+                            name = inside
+                        )
+                        .into_owned())));
+                        return;
+                    }
+                    Err(error) => {
+                        let _ = tx.send(AppEvent::Notice(Err(error.to_string())));
+                        return;
+                    }
+                }
+            }
+            let paths: Vec<PathBuf> = top
+                .iter()
+                .filter_map(|name| safe_relative(name).map(|rel| root.join(rel)))
+                .collect();
+            let names: HashSet<Arc<str>> = top
+                .iter()
+                .map(|name| Arc::<str>::from(name.as_str()))
+                .collect();
+            let count = paths.len();
+            let files = ClipboardFiles { paths, cut };
+            let result = shell.set_clipboard_files(&files);
+            let _ = tx.send(AppEvent::ClipboardSet {
+                result,
+                cut,
+                count,
+                parent: root,
+                names,
+            });
+        });
+        let _ = cx;
     }
 
     /// Says that archive contents are read-only for now.

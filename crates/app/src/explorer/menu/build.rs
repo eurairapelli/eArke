@@ -547,6 +547,7 @@ impl Explorer {
         if let Some((_, false)) = targets.first() {
             entries.push(item(lab("open", t!("menu.open")), Some("Enter"), C::Open));
         }
+        entries.push(item(lab("copy", t!("menu.copy")), Some("Ctrl+C"), C::Copy));
         entries.push(item(
             lab("copy_path", t!("menu.copy_path")),
             None,

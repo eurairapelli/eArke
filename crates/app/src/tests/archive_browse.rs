@@ -75,9 +75,39 @@ fn a_zip_opens_as_virtual_folders(cx: &mut TestAppContext) {
     assert_eq!(std::fs::read(&opened).unwrap(), b"one");
     let _ = std::fs::remove_file(&opened);
 
+    // Copying puts real temp files on the clipboard, so another program can paste them.
+    cx.simulate_keystrokes("ctrl-c");
+    wait_until_app(cx, &view, "entry copied", |_, _| {
+        shell.clipboard.lock().is_some()
+    });
+    let (files, _) = shell.clipboard.lock().clone().expect("clipboard files");
+    assert_eq!(files.paths.len(), 1);
+    assert!(!files.cut);
+    assert_eq!(std::fs::read(&files.paths[0]).unwrap(), b"one");
+    let _ = std::fs::remove_file(&files.paths[0]);
+
     cx.simulate_keystrokes("alt-up");
     wait_until(cx, &view, "root", loaded(r"C:\z\a.zip"));
     assert_eq!(view.update(cx, |v, _| v.tab_title().to_string()), "a.zip");
+
+    // A whole folder comes out with its contents.
+    *shell.clipboard.lock() = None;
+    cx.simulate_keystrokes("home ctrl-c");
+    wait_until_app(cx, &view, "folder copied", |_, _| {
+        shell.clipboard.lock().is_some()
+    });
+    let (files, _) = shell.clipboard.lock().clone().expect("clipboard files");
+    assert_eq!(files.paths.len(), 1);
+    assert!(
+        files.paths[0].is_dir(),
+        "the folder itself is on the clipboard"
+    );
+    assert_eq!(
+        std::fs::read(files.paths[0].join("one.txt")).unwrap(),
+        b"one"
+    );
+    let _ = std::fs::remove_dir_all(&files.paths[0]);
+
     cx.simulate_keystrokes("alt-up");
     wait_until(cx, &view, "left the archive", loaded(r"C:\z"));
     assert_eq!(

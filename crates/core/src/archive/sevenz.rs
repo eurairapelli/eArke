@@ -10,7 +10,7 @@ use super::{
 };
 use sevenz_rust2::{Archive, ArchiveEntry, ArchiveReader, EntryDecision, Password};
 use std::fs;
-use std::io::{BufReader, Read, Seek};
+use std::io::{self, BufReader, Read, Seek};
 use std::path::Path;
 
 /// Windows attribute bit for reparse points (symlinks and junctions archived by 7-Zip).
@@ -66,6 +66,58 @@ pub(super) fn list(
         listing.push(item, max);
     }
     Ok(listing)
+}
+
+/// Extracts one entry by its displayed path, stopping as soon as it has been read. Returns
+/// whether it was there (links and anti-items count as absent).
+pub(super) fn extract_entry(
+    source: impl Read + Seek,
+    entry: &str,
+    dest: &Path,
+    decode_legacy: &dyn Fn(&[u8]) -> String,
+) -> Result<bool, ArchiveError> {
+    let mut file = BufReader::new(source);
+    let header =
+        Archive::read(&mut file, &Password::empty()).map_err(|e| map_error(e, false, false))?;
+    if (0..header.files.len()).any(|i| header.is_file_encrypted(i)) {
+        return Err(ArchiveError::Encrypted);
+    }
+    let mut reader = ArchiveReader::from_archive(header, &mut file, Password::empty());
+    let mut found = false;
+    let mut failure = None;
+    let result = reader.for_each_entries_with_decision(|candidate, data| {
+        if found
+            || candidate.is_anti_item
+            || candidate.is_directory
+            || display_name(candidate.name.as_bytes(), decode_legacy) != entry
+        {
+            return Ok(EntryDecision::Continue);
+        }
+        if is_link(candidate) {
+            return Ok(EntryDecision::Stop);
+        }
+        found = true;
+        let write = (|| -> std::io::Result<()> {
+            if let Some(parent) = dest.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            let mut out = fs::File::create(dest)?;
+            io::copy(data, &mut out)?;
+            Ok(())
+        })();
+        if let Err(source) = write {
+            failure = Some(ArchiveError::Read {
+                path: dest.to_path_buf(),
+                source,
+            });
+        }
+        Ok(EntryDecision::Stop)
+    });
+    if let Some(error) = failure {
+        return Err(error);
+    }
+    result.map_err(|e| map_error(e, true, false))?;
+    Ok(found)
 }
 
 /// Extracts a 7z with the shared rules (safe paths, never overwrite, links skipped).

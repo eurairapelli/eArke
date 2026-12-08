@@ -1303,7 +1303,7 @@ impl Explorer {
     /// Puts the selected files on the clipboard, to be moved (`cut`) or copied.
     pub(super) fn put_on_clipboard(&mut self, cut: bool, cx: &mut Context<Self>) {
         if self.archive.is_some() {
-            self.archive_read_only(cx);
+            self.copy_archive_entries(cut, cx);
             return;
         }
         let targets = self.selected_targets();

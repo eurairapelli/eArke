@@ -1076,13 +1076,12 @@ pub fn extract_entry(
             dest,
             decode_legacy,
         ),
-        ArchiveKind::SevenZip
-        | ArchiveKind::TarXz
-        | ArchiveKind::TarBz2
-        | ArchiveKind::TarZst
-        | ArchiveKind::Rar => Err(ArchiveError::EntryUnsupported {
-            format: kind.label(),
-        }),
+        ArchiveKind::SevenZip => sevenz::extract_entry(reader, entry, dest, decode_legacy),
+        ArchiveKind::TarXz | ArchiveKind::TarBz2 | ArchiveKind::TarZst | ArchiveKind::Rar => {
+            Err(ArchiveError::EntryUnsupported {
+                format: kind.label(),
+            })
+        }
     }
 }
 
@@ -2097,8 +2096,8 @@ mod tests {
         );
         let read = File::open(&zip).unwrap();
         assert!(matches!(
-            extract_entry(ArchiveKind::SevenZip, read, "x", &dest, &fake_big5),
-            Err(ArchiveError::EntryUnsupported { format: "7z" })
+            extract_entry(ArchiveKind::Rar, read, "x", &dest, &fake_big5),
+            Err(ArchiveError::EntryUnsupported { format: "RAR" })
         ));
     }
 
@@ -2519,6 +2518,16 @@ mod tests {
         )
         .unwrap();
         assert_eq!((short.items.len(), short.files + short.dirs), (2, 9));
+
+        // One entry by itself, without extracting the archive.
+        let one = sb.0.join("one").join("報告.txt");
+        let read = File::open(&path).unwrap();
+        assert!(extract_entry(ArchiveKind::SevenZip, read, CJK_FILE, &one, &fake_big5).unwrap());
+        assert_eq!(fs::read_to_string(&one).unwrap(), "hello");
+        let read = File::open(&path).unwrap();
+        assert!(
+            !extract_entry(ArchiveKind::SevenZip, read, "missing.txt", &one, &fake_big5).unwrap()
+        );
 
         let dest = sb.0.join(folder_name_for("專案.7z"));
         let cancel = AtomicBool::new(false);
