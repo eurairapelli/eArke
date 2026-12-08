@@ -414,6 +414,7 @@ impl Explorer {
             move |_, bounds, window, _| {
                 let target = this;
                 let pinch_target = target.clone();
+                let smooth_target = target.clone();
                 window.on_mouse_event(move |e: &PinchEvent, phase, _, cx| {
                     if phase != DispatchPhase::Capture || !bounds.contains(&e.position) {
                         return;
@@ -432,6 +433,28 @@ impl Explorer {
                         return;
                     }
                     if target.update(cx, |this, cx| this.on_zoom_wheel(e, cx)) {
+                        cx.stop_propagation();
+                    }
+                });
+                // Plain wheel when smooth scrolling is on: the tab glides instead of jumping
+                // (#1070). Touchpads and modified wheels keep the native path.
+                window.on_mouse_event(move |e: &ScrollEvent, phase, window, cx| {
+                    if phase != DispatchPhase::Capture
+                        || e.modifiers.control
+                        || e.modifiers.alt
+                        || e.modifiers.shift
+                        || e.delta.precise()
+                        || !bounds.contains(&e.position)
+                    {
+                        return;
+                    }
+                    let delta = e.delta.pixel_delta(window.line_height());
+                    if delta.x != px(0.) || delta.y == px(0.) {
+                        return;
+                    }
+                    if smooth_target.update(cx, |this, cx| {
+                        this.on_smooth_scroll(e.position, delta.y, cx)
+                    }) {
                         cx.stop_propagation();
                     }
                 });

@@ -1070,6 +1070,8 @@ pub(crate) struct Settings {
     pub(crate) details_tree: bool,
     /// Full date and time for modified dates instead of the short form ("Today 07:49").
     pub(crate) full_dates: bool,
+    /// The mouse wheel glides the list instead of jumping (#1070); off keeps the fastest path.
+    pub(crate) smooth_scroll: bool,
     /// Visible columns in details view.
     pub(crate) show_modified: bool,
     /// Created column in details view, hidden by default.
@@ -1305,6 +1307,7 @@ impl Default for Settings {
             single_click: false,
             point_to_select: true,
             full_dates: false,
+            smooth_scroll: false,
             show_modified: true,
             show_created: false,
             column_widths: ColumnWidths::default(),

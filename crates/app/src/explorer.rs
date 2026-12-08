@@ -72,6 +72,7 @@ mod selection_totals;
 mod shelf_ops;
 pub(crate) mod similar;
 mod sizes;
+mod smooth;
 mod sort_filter;
 mod sortopts;
 mod status_chip;
@@ -940,6 +941,8 @@ pub(crate) struct Explorer {
     /// re-sort the list under it: each re-sort scrolls it back into view (#161).
     arrival_focus: Option<Arc<str>>,
     scroll: UniformListScrollHandle,
+    /// The mouse wheel gliding the list (#1070).
+    smooth: smooth::SmoothScroll,
     list_focus: FocusHandle,
     /// The path bar: its text box, folder menus and autocomplete (`path_bar.rs` keeps it).
     path_bar: path_bar::PathBar,
@@ -1126,6 +1129,8 @@ pub(crate) struct DisplayPrefs {
     pub(crate) status_chip: bool,
     /// Group details view by sort column (settings).
     pub(crate) group_rows: bool,
+    /// The mouse wheel glides the list (#1070).
+    pub(crate) smooth_scroll: bool,
     /// Show thumbnails in the grid (settings).
     pub(crate) show_thumbnails: bool,
     /// Read images and exe icons on network locations too (settings, off by default).
@@ -1155,6 +1160,7 @@ impl DisplayPrefs {
             show_checkboxes: settings.show_checkboxes,
             status_chip: settings.status_chip,
             group_rows: settings.group_rows,
+            smooth_scroll: settings.smooth_scroll,
             show_thumbnails: settings.show_thumbnails,
             network_thumbnails: settings.network_thumbnails,
             place_names: settings.place_names.clone(),
@@ -1336,6 +1342,7 @@ impl Explorer {
             scroll_to_cursor: None,
             arrival_focus: None,
             scroll: UniformListScrollHandle::new(),
+            smooth: smooth::SmoothScroll::new(),
             list_focus,
             path_bar: path_bar::PathBar::new(path_input),
             marquee: None,
@@ -1505,6 +1512,7 @@ impl Explorer {
             self.display.group_rows = settings.group_rows;
             self.ensure_sorted(cx);
         }
+        self.display.smooth_scroll = settings.smooth_scroll;
         self.display.show_thumbnails = settings.show_thumbnails;
         self.display.network_thumbnails = settings.network_thumbnails;
         self.display.place_names = settings.place_names.clone();

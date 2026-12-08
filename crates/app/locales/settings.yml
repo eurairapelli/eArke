@@ -676,6 +676,7 @@ settings.group_rows:
   fr: "Grouper les Ã©lÃ©ments"
   ko: "í•­ëª© ê·¸ë£¹í™”"
 settings.group_rows_desc:
+<<<<<<< HEAD
   en: "By the sort column, such as Today, Yesterday, Last week"
   zh-TW: "ä¾æŽ’åºçš„æ¬„ä½åˆ†æ®µï¼Œä¾‹å¦‚ä»Šå¤©ã€æ˜¨å¤©ã€ä¸Šé€±"
   zh-CN: "æŒ‰æŽ’åºçš„åˆ—åˆ†ç»„ï¼Œä¾‹å¦‚ä»Šå¤©ã€æ˜¨å¤©ã€ä¸Šå‘¨"
@@ -686,6 +687,40 @@ settings.group_rows_desc:
   ru: "ÐŸÐ¾ ÑÑ‚Ð¾Ð»Ð±Ñ†Ñƒ ÑÐ¾Ñ€Ñ‚Ð¸Ñ€Ð¾Ð²ÐºÐ¸, Ð½Ð°Ð¿Ñ€Ð¸Ð¼ÐµÑ€: Ð¡ÐµÐ³Ð¾Ð´Ð½Ñ, Ð’Ñ‡ÐµÑ€Ð°, ÐÐ° Ð¿Ñ€Ð¾ÑˆÐ»Ð¾Ð¹ Ð½ÐµÐ´ÐµÐ»Ðµ"
   fr: "Selon la colonne de tri, par exemple Aujourd'hui, Hier, La semaine derniÃ¨re"
   ko: "ì •ë ¬ ì—´ì„ ê¸°ì¤€ìœ¼ë¡œ ì˜¤ëŠ˜, ì–´ì œ, ì§€ë‚œì£¼ ë“±ìœ¼ë¡œ ë‚˜ëˆ•ë‹ˆë‹¤"
+=======
+  en: "By the sort column, such as Today, Yesterday, Last week; folders can pick their own"
+  zh-TW: "依排序的欄位分段，例如今天、昨天、上週；每個資料夾可以自行選擇"
+  zh-CN: "按排序的列分组，例如今天、昨天、上周；每个文件夹可以自行选择"
+  de: Nach der Sortierspalte, z. B. Heute, Gestern, Letzte Woche; Ordner können eigenes wählen
+  es: "Según la columna de ordenación, como Hoy, Ayer, La semana pasada; las carpetas pueden elegir el suyo"
+  pt-BR: "Pela coluna de ordenação, como Hoje, Ontem, Semana passada; as pastas podem escolher o seu"
+  ja: "並べ替えの列に基づき、今日、昨日、先週などに分けます。フォルダーごとに変更できます"
+  ru: "По столбцу сортировки, например: Сегодня, Вчера, На прошлой неделе; папки могут выбрать своё"
+  fr: "Selon la colonne de tri, par exemple Aujourd'hui, Hier, La semaine dernière ; les dossiers peuvent choisir le leur"
+  ko: "정렬 열을 기준으로 오늘, 어제, 지난주 등으로 나눕니다. 폴더마다 따로 선택할 수 있습니다"
+settings.smooth_scroll:
+  en: "Smooth scrolling"
+  zh-TW: "平滑捲動"
+  zh-CN: "平滑滚动"
+  de: "Weiches Scrollen"
+  es: "Desplazamiento suave"
+  pt-BR: "Rolagem suave"
+  ja: "スムーズスクロール"
+  ru: "Плавная прокрутка"
+  fr: "Défilement fluide"
+  ko: "부드러운 스크롤"
+settings.smooth_scroll_desc:
+  en: "The mouse wheel glides the list instead of jumping; touchpads keep their own scrolling."
+  zh-TW: "滑鼠滾輪讓清單滑動而不是跳躍；觸控板維持原有捲動。"
+  zh-CN: "鼠标滚轮让列表滑动而不是跳跃；触控板保持原有滚动。"
+  de: "Das Mausrad lässt die Liste gleiten, statt zu springen; Touchpads behalten ihr Scrollen."
+  es: "La rueda del ratón desliza la lista en vez de saltar; los touchpads mantienen su desplazamiento."
+  pt-BR: "A roda do mouse desliza a lista em vez de saltar; os touchpads mantêm a rolagem."
+  ja: "マウスホイールで一覧が跳ばずに滑らかに動きます。タッチパッドはそのままです。"
+  ru: "Колесо мыши плавно прокручивает список, а не перескакивает; тачпады прокручивают как раньше."
+  fr: "La molette fait glisser la liste au lieu de sauter ; les pavés tactiles gardent leur défilement."
+  ko: "마우스 휠로 목록이 튀지 않고 부드럽게 움직입니다. 터치패드는 그대로입니다."
+>>>>>>> f838962e (feat(list): optional smooth scrolling for the mouse wheel)
 settings.details_tree:
   en: "Expand folders in the list"
   zh-TW: "åœ¨æ¸…å–®ä¸­å±•é–‹è³‡æ–™å¤¾"

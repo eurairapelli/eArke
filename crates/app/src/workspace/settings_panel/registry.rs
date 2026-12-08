@@ -970,6 +970,14 @@ pub(super) static ROWS: &[Row] = &[
     )
     .words(&["expand", "tree"])
     .holds(on_off!(details_tree)),
+    Row::new(
+        (P::Browsing, G::Details, 60),
+        "smooth-scroll",
+        "settings.smooth_scroll",
+        sorting::smooth_scroll,
+    )
+    .words(&["mouse", "wheel", "glide"])
+    .holds(on_off!(smooth_scroll)),
     // Tabs and windows.
     Row::new(
         (P::TabsWindows, G::Tabs, 10),
