@@ -1098,6 +1098,17 @@ workspaces.more:
   ru: "Другие рабочие области…"
   fr: "Autres espaces de travail…"
   ko: "작업 영역 더 보기…"
+workspaces.auto_update:
+  en: "Keep up to date with the open tabs"
+  zh-TW: "隨開啟的分頁保持更新"
+  zh-CN: "随打开的标签页保持更新"
+  de: "Mit den geöffneten Registerkarten aktuell halten"
+  es: "Mantener al día con las pestañas abiertas"
+  pt-BR: "Manter atualizado com as guias abertas"
+  ja: "開いているタブに合わせて更新し続ける"
+  ru: "Следить за открытыми вкладками"
+  fr: "Garder à jour avec les onglets ouverts"
+  ko: "열린 탭에 맞춰 계속 업데이트"
 workspaces.update:
   en: "Update with current tabs"
   zh-TW: "用目前的分頁更新"

@@ -209,6 +209,8 @@ impl Workspace {
         if snapshot.tabs.is_empty() || self.session.saved.as_ref() == Some(&snapshot) {
             return;
         }
+        // A workspace set to stay live follows the tabs as they change (#1064).
+        self.save_live_workspace_deferred(cx);
         // Where the window is, the first time; moving it saves it again (`remember_bounds`).
         let place = self.session.saved.is_none().then(|| window_place(window));
         self.session.saved = Some(snapshot.clone());
