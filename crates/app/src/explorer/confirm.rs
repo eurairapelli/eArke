@@ -23,6 +23,7 @@ use gpui::{
 use rust_i18n::t;
 
 use super::Explorer;
+use super::archive::ArchiveEdit;
 use super::ops::{OpFollowUp, PhoneStorageAsk, PropertiesAsk};
 use crate::components::dialog::{DialogNext, DialogPrev};
 use crate::shell::FileOp;
@@ -233,6 +234,8 @@ pub(crate) enum ConfirmAction {
     Elevate(Box<AdminDialog>),
     /// A copy or move to a phone's root: choose one of its storages first.
     PhoneStorage(Box<PhoneStorageAsk>),
+    /// A zip edit asked about first (deleting entries can't be undone).
+    Archive(ArchiveEdit),
 }
 
 /// The dialog asking to run a rename or a new item as administrator (#586).
@@ -259,9 +262,11 @@ impl ConfirmAction {
     fn cancel_label(&self) -> SharedString {
         match self {
             Self::DropProperties(_) => t!("conflict.skip"),
-            Self::Op(..) | Self::NoBin { .. } | Self::Elevate(_) | Self::PhoneStorage(_) => {
-                t!("confirm.cancel")
-            }
+            Self::Op(..)
+            | Self::NoBin { .. }
+            | Self::Elevate(_)
+            | Self::PhoneStorage(_)
+            | Self::Archive(_) => t!("confirm.cancel"),
         }
         .into_owned()
         .into()
@@ -701,6 +706,7 @@ impl Explorer {
             }
             ConfirmAction::DropProperties(ask) => self.run_without_properties(*ask, cx),
             ConfirmAction::Elevate(_) => {}
+            ConfirmAction::Archive(edit) => self.run_archive_edit(edit, cx),
             ConfirmAction::PhoneStorage(ask) => {
                 if let (Some(dest), Some(name)) =
                     (ask.chosen_dest(), ask.storages.get(ask.selected))
@@ -763,7 +769,8 @@ impl Explorer {
                 ConfirmAction::Op(..)
                 | ConfirmAction::NoBin { .. }
                 | ConfirmAction::Elevate(_)
-                | ConfirmAction::PhoneStorage(_) => None,
+                | ConfirmAction::PhoneStorage(_)
+                | ConfirmAction::Archive(_) => None,
             };
             crate::motion::Leaving::start(
                 self,

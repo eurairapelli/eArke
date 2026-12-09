@@ -123,6 +123,12 @@ impl Explorer {
             } => {
                 self.handle_archive_listing(generation, path, file, kind, folder, result, cx);
             }
+            AppEvent::ArchiveEdited {
+                file,
+                folder,
+                rename,
+                result,
+            } => self.archive_edited(file, folder, rename, result, cx),
             AppEvent::ClipboardSet {
                 result,
                 cut,

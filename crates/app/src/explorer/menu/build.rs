@@ -622,23 +622,57 @@ impl Explorer {
         }
     }
 
-    /// The menu of an archive's contents (#515): read-only, so only what browsing needs. The
-    /// archive itself is opened with a double-click; entries open by extracting one to the temp
-    /// folder.
+    /// The menu of an archive's contents (#515): what browsing needs, and for a zip on this disk
+    /// also what changes it (paste, a new folder, rename and delete; other kinds stay read-only).
+    /// The archive itself is opened with a double-click; entries open by extracting one to the
+    /// temp folder.
     fn archive_menu(&self, targets: &[(PathBuf, bool)]) -> Vec<MenuEntry> {
         use MenuCommand as C;
+        let editable = self.editable_zip().is_some();
         if targets.is_empty() {
-            return vec![
+            let mut entries = Vec::new();
+            if editable {
+                entries.push(item(
+                    lab("new_folder", t!("menu.new_folder")),
+                    Some("Ctrl+Shift+N"),
+                    C::NewFolder,
+                ));
+                entries.push(item_if(
+                    self.can_paste_here(),
+                    lab("paste", t!("menu.paste")),
+                    Some("Ctrl+V"),
+                    C::Paste,
+                ));
+                entries.push(MenuEntry::Separator);
+            }
+            entries.extend([
                 self.view_submenu(),
                 self.sort_submenu(),
                 item(lab("refresh", t!("menu.refresh")), Some("F5"), C::Refresh),
-            ];
+            ]);
+            return entries;
         }
         let mut entries = Vec::new();
-        if let Some((_, false)) = targets.first() {
+        if targets.len() == 1 {
             entries.push(item(lab("open", t!("menu.open")), Some("Enter"), C::Open));
         }
         entries.push(item(lab("copy", t!("menu.copy")), Some("Ctrl+C"), C::Copy));
+        entries.push(item(lab("cut", t!("menu.cut")), Some("Ctrl+X"), C::Cut));
+        if editable {
+            entries.push(MenuEntry::Separator);
+            if targets.len() == 1 {
+                entries.push(item(
+                    lab("rename", t!("menu.rename")),
+                    Some("F2"),
+                    C::Rename,
+                ));
+            }
+            entries.push(item(
+                lab("delete", t!("menu.delete")),
+                Some("Del"),
+                C::Delete,
+            ));
+        }
         entries.push(item(
             lab("copy_path", t!("menu.copy_path")),
             None,

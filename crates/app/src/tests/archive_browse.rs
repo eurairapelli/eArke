@@ -174,3 +174,114 @@ fn an_entry_dragged_out_of_an_archive_is_extracted_first(cx: &mut TestAppContext
     assert_eq!(std::fs::read(&paths[0]).unwrap(), b"top");
     let _ = std::fs::remove_dir_all(paths[0].parent().unwrap());
 }
+
+/// Every entry of the zip at `path` with its bytes, folders as their names ending in `/`.
+fn zip_entries(path: &std::path::Path) -> Vec<(String, Vec<u8>)> {
+    use std::io::Read as _;
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(path).unwrap()).unwrap();
+    (0..zip.len())
+        .map(|i| {
+            let mut entry = zip.by_index(i).unwrap();
+            let mut bytes = Vec::new();
+            entry.read_to_end(&mut bytes).unwrap();
+            (entry.name().unwrap().into_owned(), bytes)
+        })
+        .collect()
+}
+
+/// A zip on the real disk is changed through the list: a new folder (renamed as it appears), a
+/// paste, and a delete that asks first.
+#[gpui::test]
+fn a_zip_is_changed_through_the_list(cx: &mut TestAppContext) {
+    use arke_core::fs::RealFs;
+
+    let dir = tempfile::Builder::new()
+        .prefix("arke-zip-edit-")
+        .tempdir()
+        .unwrap();
+    let file = dir.path().join("a.zip");
+    std::fs::write(
+        &file,
+        zip_bytes(&[("dir/", b""), ("dir/one.txt", b"one"), ("top.txt", b"top")]),
+    )
+    .unwrap();
+    let shell = Arc::new(FakeShell::default());
+    let services = Services {
+        fs: Arc::new(RealFs),
+        shell: Arc::<FakeShell>::clone(&shell),
+        remotes: crate::remote_shell::test_remotes(),
+    };
+    let start = dir.path().to_str().unwrap();
+    let (ws, cx) = setup_workspace_services(cx, services, dir.path().to_path_buf());
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "load", loaded(start));
+    cx.simulate_keystrokes("home enter");
+    wait_until(cx, &view, "archive", loaded(file.to_str().unwrap()));
+    assert_eq!(names(&view, cx), ["dir", "top.txt"]);
+
+    let has = |v: &Explorer, name: &str| {
+        v.view()
+            .is_some_and(|entries| entries.iter().any(|entry| &*entry.name == name))
+    };
+
+    // New folder: it appears, and is renamed at once.
+    cx.simulate_keystrokes("ctrl-shift-n");
+    wait_until(cx, &view, "new folder", |v| has(v, "New folder"));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("docs enter");
+    wait_until(cx, &view, "renamed folder", |v| has(v, "docs"));
+
+    // Paste a file from the real disk.
+    let note = dir.path().join("note.txt");
+    std::fs::write(&note, b"note").unwrap();
+    *shell.clipboard.lock() = Some((
+        ClipboardFiles {
+            paths: vec![note],
+            cut: false,
+        },
+        1,
+    ));
+    cx.simulate_keystrokes("ctrl-v");
+    wait_until(cx, &view, "pasted", |v| has(v, "note.txt"));
+    let after_paste = zip_entries(&file);
+    assert!(
+        after_paste.iter().any(|(name, _)| name == "note.txt"),
+        "paste left the archive as {after_paste:?}"
+    );
+
+    // Deleting from the archive asks first; Enter confirms. Walk to "top.txt" in the order
+    // shown, from the first row.
+    let listed = names(&view, cx);
+    let steps = listed
+        .iter()
+        .position(|name| name == "top.txt")
+        .unwrap_or(0);
+    let keys = format!("home {}shift-delete", "down ".repeat(steps));
+    cx.simulate_keystrokes(&keys);
+    assert_eq!(
+        view.update(cx, |v, _| v.confirm_title()),
+        Some("Delete permanently?".to_owned())
+    );
+    let body = view.update(cx, |v, _| v.confirm_body());
+    assert!(
+        body.as_deref().is_some_and(|body| body.contains("top.txt")),
+        "asked about {body:?}"
+    );
+    cx.simulate_keystrokes("enter");
+    wait_until(cx, &view, "deleted", |v| !has(v, "top.txt"));
+    assert!(view.update(cx, |v, _| has(v, "note.txt")));
+
+    let entries = zip_entries(&file);
+    let listed: Vec<&str> = entries.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(
+        listed,
+        ["dir/", "dir/one.txt", "docs/", "note.txt"],
+        "{entries:?}"
+    );
+    assert!(
+        entries
+            .iter()
+            .any(|(name, bytes)| name == "note.txt" && bytes == b"note")
+    );
+    let _ = std::fs::remove_file(&file);
+}

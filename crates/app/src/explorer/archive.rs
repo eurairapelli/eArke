@@ -10,12 +10,13 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use arke_core::archive::{
-    ArchiveError, ArchiveKind, ArchiveListing, archive_kind, extract_entry, extract_entry_path,
-    list, list_path,
+    ArchiveError, ArchiveKind, ArchiveListing, ZipChange, archive_kind, edit_zip, extract_entry,
+    extract_entry_path, list, list_path,
 };
 use arke_core::{Entry, EntryKind, Gen, NavKind};
-use gpui::{Context, SharedString};
+use gpui::{Context, SharedString, Window};
 
+use super::confirm::ConfirmAction;
 use super::{AppEvent, Explorer, spawn_thread};
 use crate::shell::ClipboardFiles;
 
@@ -124,6 +125,26 @@ pub(super) struct StagedDrag {
     pub(super) items: Vec<(PathBuf, bool)>,
     /// The temp folder, to remove when the drag ended before the files were needed.
     pub(super) root: PathBuf,
+}
+
+/// A zip edit waiting for the confirm dialog's answer, or running: the archive file, the folder
+/// the edit is about, and the change.
+pub(super) struct ArchiveEdit {
+    pub(super) file: PathBuf,
+    /// `/`-separated folder in the archive; empty at the root.
+    pub(super) folder: String,
+    pub(super) change: ZipChange,
+    /// A new folder to start renaming once it is listed.
+    pub(super) rename: Option<String>,
+}
+
+/// The path of `name` in the archive folder `folder`.
+fn entry_path(folder: &str, name: &str) -> String {
+    if folder.is_empty() {
+        name.to_owned()
+    } else {
+        format!("{folder}/{name}")
+    }
 }
 
 /// Extracts `plan`'s entries to a new folder under the temp folder, for a drag out (#515):
@@ -552,6 +573,219 @@ impl Explorer {
     pub(super) fn archive_read_only(&mut self, cx: &mut Context<Self>) {
         self.notice.text = Some(t!("archive.read_only").into_owned());
         cx.notify();
+    }
+
+    /// The open archive when it is a zip on this disk, the only kind that can be changed so far.
+    pub(super) fn editable_zip(&self) -> Option<&Path> {
+        let archive = self.archive.as_ref()?;
+        (archive.kind == ArchiveKind::Zip && !arke_core::remote::is_remote(&archive.file))
+            .then_some(archive.file.as_path())
+    }
+
+    /// Deletes the selected entries from the open zip, after asking: nothing can be restored
+    /// from an archive.
+    pub(super) fn delete_archive(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(file) = self.editable_zip().map(Path::to_path_buf) else {
+            self.archive_read_only(cx);
+            return;
+        };
+        let targets = self.selected_targets();
+        if targets.is_empty() {
+            return;
+        }
+        let Some(archive) = self.archive.as_ref() else {
+            return;
+        };
+        let folder = archive.folder.clone();
+        let archive_name = file.file_name().map_or_else(
+            || file.display().to_string(),
+            |name| name.to_string_lossy().into_owned(),
+        );
+        let names: Vec<String> = targets.iter().map(|(_, name)| name.to_string()).collect();
+        let body = match names.as_slice() {
+            [one] => t!("archive.delete_one", name = one, archive = archive_name).into_owned(),
+            many => t!(
+                "archive.delete_many",
+                count = arke_core::format::format_count(many.len()),
+                archive = archive_name
+            )
+            .into_owned(),
+        };
+        let paths = names.iter().map(|name| entry_path(&folder, name)).collect();
+        self.ask(
+            t!("recycle.confirm_purge_title").into_owned(),
+            body,
+            t!("recycle.purge").into_owned(),
+            true,
+            ConfirmAction::Archive(ArchiveEdit {
+                file,
+                folder,
+                change: ZipChange::Delete { paths },
+                rename: None,
+            }),
+            window,
+            cx,
+        );
+    }
+
+    /// Renames the entry `old` to `new_name` in the open zip. Returns whether the rename box
+    /// should close (it does, unless the archive refuses changes).
+    pub(super) fn commit_archive_rename(
+        &mut self,
+        old: &str,
+        new_name: &str,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(file) = self.editable_zip().map(Path::to_path_buf) else {
+            self.archive_read_only(cx);
+            return true;
+        };
+        let taken = self.view().is_some_and(|view| {
+            view.iter()
+                .any(|entry| &*entry.name != old && entry.name.eq_ignore_ascii_case(new_name))
+        });
+        if taken {
+            self.error = Some(t!("archive.name_taken", name = new_name).into_owned());
+            cx.notify();
+            return true;
+        }
+        let Some(folder) = self.archive.as_ref().map(|archive| archive.folder.clone()) else {
+            return true;
+        };
+        let from = entry_path(&folder, old);
+        let to = entry_path(&folder, new_name);
+        self.run_archive_edit(
+            ArchiveEdit {
+                file,
+                folder,
+                change: ZipChange::Rename { from, to },
+                rename: None,
+            },
+            cx,
+        );
+        true
+    }
+
+    /// Adds a folder to the open zip, named like a new folder anywhere, then starts renaming it
+    /// once the archive is listed again.
+    pub(super) fn new_archive_folder(&mut self, cx: &mut Context<Self>) {
+        let Some(file) = self.editable_zip().map(Path::to_path_buf) else {
+            self.archive_read_only(cx);
+            return;
+        };
+        let Some(folder) = self.archive.as_ref().map(|archive| archive.folder.clone()) else {
+            return;
+        };
+        let existing: HashSet<String> = self.view().map_or_else(HashSet::new, |view| {
+            view.iter().map(|entry| entry.name.to_lowercase()).collect()
+        });
+        let name = arke_core::path::unique_name(&t!("ops.new_folder_name"), |candidate| {
+            existing.contains(&candidate.to_lowercase())
+        });
+        self.run_archive_edit(
+            ArchiveEdit {
+                file,
+                folder: folder.clone(),
+                change: ZipChange::NewFolder {
+                    folder,
+                    name: name.clone(),
+                },
+                rename: Some(name),
+            },
+            cx,
+        );
+    }
+
+    /// Pastes the clipboard's files into the open zip, in the background; a cut copies them
+    /// here and leaves the originals, since an archive can't be a move's source or destination
+    /// as Windows sees it.
+    pub(super) fn paste_into_archive(&mut self, cx: &mut Context<Self>) {
+        let Some(file) = self.editable_zip().map(Path::to_path_buf) else {
+            self.archive_read_only(cx);
+            return;
+        };
+        let Some(folder) = self.archive.as_ref().map(|archive| archive.folder.clone()) else {
+            return;
+        };
+        let shell = Arc::clone(&self.services.shell);
+        let tx = self.events_tx.clone();
+        spawn_thread("archive-paste", move || {
+            let result = match shell.clipboard_files() {
+                Ok(Some((files, _))) if !files.paths.is_empty() => {
+                    let change = ZipChange::Add {
+                        folder: folder.clone(),
+                        sources: files.paths,
+                    };
+                    let decode = |bytes: &[u8]| shell.decode_ansi(bytes);
+                    edit_zip(&file, &change, &decode).map_err(|error| error.to_string())
+                }
+                Ok(None) => Err(t!("archive.paste_virtual").into_owned()),
+                Ok(Some(_)) => Err(crate::shell::ShellError::ClipboardEmpty.to_string()),
+                Err(error) => Err(error.to_string()),
+            };
+            let _ = tx.send(AppEvent::ArchiveEdited {
+                file,
+                folder,
+                rename: None,
+                result,
+            });
+        });
+    }
+
+    /// Runs `edit` on an archive in the background; the listing follows when it is done.
+    pub(super) fn run_archive_edit(&mut self, edit: ArchiveEdit, cx: &mut Context<Self>) {
+        let shell = Arc::clone(&self.services.shell);
+        let tx = self.events_tx.clone();
+        spawn_thread("archive-edit", move || {
+            let decode = |bytes: &[u8]| shell.decode_ansi(bytes);
+            let result =
+                edit_zip(&edit.file, &edit.change, &decode).map_err(|error| error.to_string());
+            let _ = tx.send(AppEvent::ArchiveEdited {
+                file: edit.file,
+                folder: edit.folder,
+                rename: edit.rename,
+                result,
+            });
+        });
+        let _ = cx;
+    }
+
+    /// An archive edit finished: list it again, select what it added or renamed, and start
+    /// renaming a new folder.
+    pub(super) fn archive_edited(
+        &mut self,
+        file: PathBuf,
+        folder: String,
+        rename: Option<String>,
+        result: Result<Vec<String>, String>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(archive) = self.archive.as_ref() else {
+            return;
+        };
+        if archive.file != file {
+            return;
+        }
+        let here = archive.folder == folder;
+        match result {
+            Ok(names) => {
+                if here && let Some(name) = rename {
+                    self.awaited.rename_when_appears = Some((Arc::from(name), false));
+                }
+                let select = if here {
+                    names.into_iter().map(Arc::<str>::from).collect()
+                } else {
+                    Vec::new()
+                };
+                if let Some(path) = self.current_path().map(Path::to_path_buf) {
+                    self.navigate_selecting_all(path, NavKind::Refresh, select, cx);
+                }
+            }
+            Err(error) => {
+                self.error = Some(error);
+                cx.notify();
+            }
+        }
     }
 
     /// The tab's title when an archive is shown: its name, and the folder inside it.

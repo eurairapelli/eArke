@@ -415,7 +415,7 @@ impl Running {
 pub(super) struct Awaited {
     /// After creating an item, start renaming it once it shows up in the list (`true`: whole name
     /// selected, see [`NewItem::File`]).
-    rename_when_appears: Option<(Arc<str>, bool)>,
+    pub(super) rename_when_appears: Option<(Arc<str>, bool)>,
     /// A finished compression's archive: renamed once it is listed, unless the user is typing
     /// somewhere else by then (#409).
     rename_after_compress: Option<Arc<str>>,
@@ -1419,7 +1419,7 @@ impl Explorer {
 
     pub(super) fn paste_files(&mut self, _: &PasteFiles, _: &mut Window, cx: &mut Context<Self>) {
         if self.archive.is_some() {
-            self.archive_read_only(cx);
+            self.paste_into_archive(cx);
             return;
         }
         let Some(dest) = self.current_path().map(PathBuf::from) else {
@@ -1837,7 +1837,7 @@ impl Explorer {
 
     fn delete(&mut self, recycle: bool, window: &mut Window, cx: &mut Context<Self>) {
         if self.archive.is_some() {
-            self.archive_read_only(cx);
+            self.delete_archive(window, cx);
             return;
         }
         let targets = self.selected_targets();
@@ -1959,7 +1959,19 @@ impl Explorer {
         cx: &mut Context<Self>,
     ) {
         if self.archive.is_some() {
-            self.archive_read_only(cx);
+            if self.editable_zip().is_none() {
+                self.archive_read_only(cx);
+                return;
+            }
+            if self.search.mode {
+                return;
+            }
+            let name = self
+                .cursor
+                .and_then(|ix| self.view()?.get(ix).map(|e| Arc::clone(&e.name)));
+            if let Some(name) = name {
+                self.start_rename(name, window, cx);
+            }
             return;
         }
         if self.search.mode {
@@ -2162,6 +2174,10 @@ impl Explorer {
     /// one isn't selected afterwards, which would take the selection from it. Returns whether the
     /// name was taken (sent, or left as it was); `false` when the box stays open or waits for
     /// the extension question.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the box's text, the name checks, and a zip's own rename"
+    )]
     fn commit_rename_inner(
         &mut self,
         moving_on: bool,
@@ -2225,6 +2241,10 @@ impl Explorer {
             return false;
         }
         focus_list(window, cx);
+        if self.archive.is_some() {
+            self.commit_archive_rename(&renaming.name, &new_name, cx);
+            return true;
+        }
         let Some(dir) = self.current_path().map(PathBuf::from) else {
             return false;
         };
@@ -2386,7 +2406,11 @@ impl Explorer {
     /// folder `row`, picking a name not taken there, then starts renaming it once it appears.
     fn create_new(&mut self, kind: NewItem, row: Option<&Arc<str>>, cx: &mut Context<Self>) {
         if self.archive.is_some() {
-            self.archive_read_only(cx);
+            if kind == NewItem::Folder {
+                self.new_archive_folder(cx);
+            } else {
+                self.archive_read_only(cx);
+            }
             return;
         }
         let Some(shown) = self.current_path().map(Path::to_path_buf) else {

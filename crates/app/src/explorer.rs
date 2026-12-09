@@ -436,6 +436,16 @@ pub(crate) enum AppEvent {
         folder: String,
         result: Result<arke_core::archive::ArchiveListing, arke_core::archive::ArchiveError>,
     },
+    /// A zip's contents were changed: entries added, renamed or deleted.
+    ArchiveEdited {
+        file: PathBuf,
+        /// `/`-separated folder in the archive the change was made in; empty at the root.
+        folder: String,
+        /// A new folder to start renaming once the archive is listed.
+        rename: Option<String>,
+        /// The names in that folder to select, or why the change failed.
+        result: Result<Vec<String>, String>,
+    },
     /// One subfolder's size finished (None if unreadable).
     FolderSize {
         dir: PathBuf,
