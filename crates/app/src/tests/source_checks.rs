@@ -1691,6 +1691,10 @@ const TEST_HOOKS: &[(&str, &str)] = &[
         REACHES,
     ),
     (
+        "app/workspace/settings_panel.rs tint_input_for_test",
+        REACHES,
+    ),
+    (
         "app/workspace/settings_panel.rs dropdown_cursor_for_test",
         DRAWN,
     ),

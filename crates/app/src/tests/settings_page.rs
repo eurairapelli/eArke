@@ -59,6 +59,58 @@ fn accent_hex_field_applies_complete_codes(cx: &mut TestAppContext) {
     assert_eq!(input.update(cx, |i, _| i.text().to_string()), "#C2410C");
 }
 
+/// Tint hex field: shows the custom color, applies only complete codes, and follows changes made
+/// elsewhere (the hue strip, another swatch).
+#[gpui::test]
+fn tint_hex_field_applies_complete_codes(cx: &mut TestAppContext) {
+    use crate::settings::{SettingsStore, Tint};
+    use gpui::Focusable;
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\o", vec![file("a.txt", 1)]);
+    let (ws, cx) = setup_workspace_with(cx, fs, Arc::new(FakeShell::default()), r"C:\o");
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "load", loaded(r"C:\o"));
+    let set = |cx: &mut VisualTestContext, tint: Tint| {
+        cx.update(|_, cx| {
+            SettingsStore::global(cx).update(cx, |s, cx| s.update(|st| st.tint = tint, cx));
+        });
+        cx.run_until_parked();
+    };
+    let chosen = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| SettingsStore::global(cx).read(cx).settings.tint)
+    };
+
+    set(cx, Tint::Color(0x10_10_14));
+    cx.dispatch_action(crate::workspace::OpenSettings);
+    cx.run_until_parked();
+    settings_category(cx, &t!("settings.appearance"));
+    // A color of the user's own opens the strip and code from the start.
+    assert!(cx.debug_bounds("tint-code").is_some());
+    let input = read_settings(&ws, cx, |p, _| p.tint_input_for_test())
+        .expect("settings page should have a tint field");
+    assert_eq!(input.update(cx, |i, _| i.text().to_string()), "#101014");
+    cx.update(|window, cx| {
+        let handle = input.focus_handle(cx);
+        window.focus(&handle, cx);
+    });
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("#10101");
+    cx.run_until_parked();
+    assert_eq!(
+        chosen(cx),
+        Tint::Color(0x10_10_14),
+        "incomplete hex code should not apply"
+    );
+    cx.simulate_input("2");
+    cx.run_until_parked();
+    assert_eq!(chosen(cx), Tint::Color(0x10_10_12));
+
+    // Changed elsewhere (a preset swatch) while not typing: the field shows a starting point.
+    cx.simulate_keystrokes("enter");
+    set(cx, Tint::None);
+    assert_eq!(input.update(cx, |i, _| i.text().to_string()), "#202024");
+}
+
 /// "Show in folder" of other programs only reaches Arke through the folder handler setting, so its
 /// description says so in every language (#215).
 #[test]

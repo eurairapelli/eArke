@@ -871,6 +871,12 @@ pub fn accent_from_hue(hue: f32) -> u32 {
     pack(in_gamut(0.62, 0.16, hue))
 }
 
+/// Color of one background tint hue strip cell: dark and muted, so the frame it makes is darker
+/// than the plain one, as the strip promises.
+pub fn tint_from_hue(hue: f32) -> u32 {
+    pack(in_gamut(0.12, 0.05, hue))
+}
+
 /// Sets the accent (`None` restores Arke orange). Returns whether it changed; windows must repaint if so.
 pub fn set_accent(color: Option<u32>) -> bool {
     let values = match color {
@@ -1100,15 +1106,29 @@ const FRAME_OVER_MICA_LIGHT: f32 = 0.35;
 /// color.
 const TINTED_FRAME_OVER_MICA: f32 = 0.78;
 
-/// Tints the frame with the hue of `color` (`None` is neutral gray). Returns whether it changed.
+/// Tints the frame with the hue of `color` (`None` is neutral gray), at the theme's own
+/// lightness. Returns whether it changed.
 pub fn set_tint(color: Option<u32>) -> bool {
+    set_tint_custom(color, false)
+}
+
+/// [`set_tint`] for a color of the user's own: its lightness is kept too, within what text
+/// contrast allows, so a dark color gives a darker window and a light one a lighter window.
+pub fn set_tint_custom(color: Option<u32>, custom: bool) -> bool {
+    let tint_of = |color: Rgba, base: Rgba, max_chroma: f32| {
+        if custom {
+            tint_like_custom(color, base, max_chroma)
+        } else {
+            tint_like(color, base, max_chroma)
+        }
+    };
     let values = match color {
         None => [NO_ACCENT; 2],
         Some(rgb) => {
             let color = hex(rgb & 0x00ff_ffff);
             [
-                pack(tint_for(color, &LIGHT)),
-                pack(tint_for(color, dark_palette())),
+                pack(tint_of(color, LIGHT.ground, TINT_CHROMA)),
+                pack(tint_of(color, dark_palette().ground, TINT_CHROMA)),
             ]
         }
     };
@@ -1116,7 +1136,7 @@ pub fn set_tint(color: Option<u32>) -> bool {
         None => [NO_ACCENT; 4],
         Some(rgb) => {
             let color = hex(rgb & 0x00ff_ffff);
-            let like = |base: Rgba| pack(tint_like(color, base, PAPER_TINT_CHROMA));
+            let like = |base: Rgba| pack(tint_of(color, base, PAPER_TINT_CHROMA));
             [
                 like(LIGHT.surface),
                 like(dark_palette().surface),
@@ -1155,6 +1175,11 @@ pub fn tint_preview(color: Option<u32>) -> Rgba {
     color.map_or(palette.ground, |rgb| {
         tint_for(hex(rgb & 0x00ff_ffff), palette)
     })
+}
+
+/// [`tint_preview`] for a color of the user's own, whose lightness is kept within the safe range.
+pub fn tint_preview_custom(color: u32) -> Rgba {
+    tint_like_custom(hex(color & 0x00ff_ffff), p().ground, TINT_CHROMA)
 }
 
 /// A mini window drawn in the light or dark theme whatever the current one is, for the Theme
@@ -1214,6 +1239,19 @@ fn tint_like(color: Rgba, base: Rgba, max_chroma: f32) -> Rgba {
     let (_, chroma, hue) = to_oklch(color);
     let (lightness, _, _) = to_oklch(base);
     in_gamut(lightness, chroma.min(max_chroma), hue)
+}
+
+/// The user's own tint: its own lightness too, kept where text on the frame and paper stays
+/// readable (darker on a dark theme, lighter on a light one).
+fn tint_like_custom(color: Rgba, base: Rgba, max_chroma: f32) -> Rgba {
+    let (lightness, chroma, hue) = to_oklch(color);
+    let (base_l, _, _) = to_oklch(base);
+    let lightness = if base_l < 0.5 {
+        lightness.min(base_l + 0.03)
+    } else {
+        lightness.max(base_l - 0.05)
+    };
+    in_gamut(lightness.clamp(0., 1.), chroma.min(max_chroma), hue)
 }
 
 /// Tinted paper (`which`: 0 is surface, 2 the Mica paper base), or `None` if untinted.
@@ -2700,6 +2738,28 @@ mod tests {
     /// Floating layers take the background tint in the dark theme, like the sidebar (#798): the
     /// tint's hue at the overlay's own lightness, so text on menus reads as before. Without a
     /// tint, and in the light theme, the overlay is unchanged.
+    /// A color of the user's own keeps its lightness: a dark one makes the window darker, a light
+    /// one cannot make it unreadable.
+    #[test]
+    fn a_custom_tint_keeps_its_darkness() {
+        set_dark(true);
+        set_dark_gray(false);
+        set_tint(None);
+        let plain = to_oklch(frame()).0;
+        set_tint_custom(Some(0x000000), true);
+        let dark = to_oklch(frame()).0;
+        assert!(dark < plain - 0.05, "{dark} vs {plain}");
+        set_tint_custom(Some(0xffffff), true);
+        let light = to_oklch(frame()).0;
+        assert!(light <= plain + 0.05, "{light} vs {plain}");
+        set_tint_custom(Some(0x101a2a), true);
+        let (l, _, h) = to_oklch(frame());
+        assert!(l <= plain + 0.035, "{l} vs {plain}");
+        assert!((h - to_oklch(hex(0x101a2a)).2).abs() < 10.);
+        set_tint(None);
+        set_dark(false);
+    }
+
     #[test]
     fn dark_overlays_follow_the_background_tint() {
         set_dark(true);

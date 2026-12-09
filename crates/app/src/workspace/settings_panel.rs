@@ -163,6 +163,8 @@ pub(crate) struct SettingsPanel {
     report_scrollbar: ScrollbarDrag,
     /// Accent hex input (`#RRGGBB`).
     accent_input: Entity<TextInput>,
+    /// Background tint hex input (`#RRGGBB`).
+    tint_input: Entity<TextInput>,
     /// Expanded cards.
     expanded: HashSet<&'static str>,
     /// Background image path input.
@@ -664,6 +666,12 @@ impl SettingsPanel {
             input
         });
         subscriptions.push(cx.subscribe_in(&accent_input, window, Self::on_accent_input));
+        let tint_input = cx.new(|cx| {
+            let mut input = TextInput::new("#RRGGBB", cx).key_stop();
+            input.set_text(appearance::tint_hex(settings.tint), cx);
+            input
+        });
+        subscriptions.push(cx.subscribe_in(&tint_input, window, Self::on_tint_input));
         let image_input = cx.new(|cx| {
             let mut input =
                 TextInput::new(t!("settings.background_path").to_string(), cx).key_stop();
@@ -816,12 +824,18 @@ impl SettingsPanel {
             report_scroll: ScrollHandle::new(),
             report_scrollbar: ScrollbarDrag::default(),
             accent_input,
+            tint_input,
             // Everything starts collapsed to keep the page short, but a color of the user's own
             // shows its hue strip and code.
-            expanded: if appearance::custom_accent(settings.accent) {
-                HashSet::from([appearance::CUSTOM])
-            } else {
-                HashSet::new()
+            expanded: {
+                let mut open = HashSet::new();
+                if appearance::custom_accent(settings.accent) {
+                    open.insert(appearance::CUSTOM);
+                }
+                if appearance::custom_tint(settings.tint) {
+                    open.insert(appearance::TINT_CUSTOM);
+                }
+                open
             },
             image_input,
             fonts: Rc::default(),
@@ -1441,6 +1455,10 @@ impl Render for SettingsPanel {
 impl SettingsPanel {
     pub(crate) fn accent_input_for_test(&self) -> Entity<TextInput> {
         self.accent_input.clone()
+    }
+
+    pub(crate) fn tint_input_for_test(&self) -> Entity<TextInput> {
+        self.tint_input.clone()
     }
 
     /// Vertical scroll offsets of the page and of the report text box.
