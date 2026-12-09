@@ -252,6 +252,61 @@ impl Explorer {
         }
     }
 
+    /// The custom commands' menu, opened from a toolbar button: only `commands.json` entries that
+    /// apply to the selection or the folder shown. It avoids the slow Windows shell menu the full
+    /// context menu may load.
+    pub(in crate::explorer) fn open_custom_commands_menu(
+        &mut self,
+        position: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let targets = self.menu_targets();
+        let current = self
+            .current_path()
+            .map(|path| vec![(path.to_path_buf(), true)]);
+        let command_targets: &[(PathBuf, bool)] = if targets.is_empty() {
+            current.as_deref().unwrap_or(&[])
+        } else {
+            targets.as_slice()
+        };
+        let store = crate::custom_commands::CommandStore::global(cx);
+        let entries: Vec<MenuEntry> = store
+            .read(cx)
+            .commands()
+            .iter()
+            .enumerate()
+            .filter(|(_, command)| {
+                !command_targets.is_empty()
+                    && command_targets
+                        .iter()
+                        .all(|(path, is_dir)| command.matches(path, *is_dir))
+            })
+            .map(|(ix, command)| item(command.name.clone(), None, MenuCommand::Custom(ix)))
+            .collect();
+        if entries.is_empty() {
+            return;
+        }
+        let mut menu = self.make_context_menu(position, false, cx);
+        // Whatever the full menu asked Windows for is not needed here.
+        self.release_shell_menu();
+        menu.shell_session = None;
+        menu.shell_request = None;
+        menu.whole_request = None;
+        menu.shell_slot = None;
+        menu.send_to = None;
+        menu.left_filling.clear();
+        menu.source.clear();
+        menu.expanded = false;
+        menu.inline_len = 0;
+        menu.loading_rows = 0;
+        menu.entries = entries;
+        menu.open.clear();
+        menu.highlighted = None;
+        menu.action = 0;
+        self.show_menu(menu, window, cx);
+    }
+
     /// The menu for the selected items (or the folder background), with its Windows menu and
     /// pinned commands' sources asked for.
     #[expect(

@@ -233,9 +233,9 @@ them. Commands added later that change files are left out the same way.
 
 ## Custom commands
 
-Programs of your own can sit in Arke's context menu. They are listed in
-`%APPDATA%\Arke\commands.json`, next to `settings.json`; Arke reads it at startup (restart after
-editing it).
+Programs of your own can sit in Arke's context menu and on the pane bar's custom-commands button.
+They are listed in `%APPDATA%\Arke\commands.json`, next to `settings.json`; Arke reads it at startup
+(restart after editing it).
 
 ```json
 {

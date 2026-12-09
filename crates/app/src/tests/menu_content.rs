@@ -126,6 +126,12 @@ fn custom_commands_follow_scope_and_extensions(cx: &mut TestAppContext) {
     cx.update(|_, cx| {
         crate::custom_commands::CommandStore::init(Some(path), cx);
     });
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    assert!(
+        cx.debug_bounds("custom-commands").is_some(),
+        "the pane bar gets the custom commands button"
+    );
     let labels = |cx: &mut VisualTestContext| {
         view.update(cx, |v, _| {
             v.context_menu

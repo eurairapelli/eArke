@@ -1118,6 +1118,17 @@ notice.recycled_few:
   ru: Перемещено в Корзину %{count} элемента
   fr: "%{count} éléments déplacés vers la Corbeille"
   ko: "항목 %{count}개를 휴지통으로 이동했습니다"
+custom_command.title:
+  en: "Custom commands"
+  zh-TW: "自訂命令"
+  zh-CN: "自定义命令"
+  de: "Eigene Befehle"
+  es: "Comandos propios"
+  pt-BR: "Comandos próprios"
+  ja: "カスタムコマンド"
+  ru: "Свои команды"
+  fr: "Commandes personnelles"
+  ko: "사용자 명령"
 custom_command.failed:
   en: "Couldn't run “%{name}”: %{error}"
   zh-TW: "無法執行「%{name}」：%{error}"
