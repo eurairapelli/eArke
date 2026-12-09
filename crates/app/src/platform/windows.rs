@@ -2356,6 +2356,21 @@ fn local_time(time: SystemTime) -> Option<SYSTEMTIME> {
     Some(local)
 }
 
+/// The user's Pictures folder, when Windows has one.
+pub(crate) fn pictures_folder() -> Option<PathBuf> {
+    known_folder(&FOLDERID_Pictures)
+}
+
+/// `time`'s local civil date: year, month, day.
+pub(crate) fn local_date(time: SystemTime) -> Option<(i32, u32, u32)> {
+    let local = local_time(time)?;
+    Some((
+        i32::from(local.wYear),
+        u32::from(local.wMonth),
+        u32::from(local.wDay),
+    ))
+}
+
 /// Restores the window (GPUI only exposes maximize). `ShowWindowAsync` doesn't wait, so it's
 /// fine on the UI thread.
 pub(crate) fn restore_window(window: WindowRef) {

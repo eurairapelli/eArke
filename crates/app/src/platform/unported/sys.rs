@@ -257,6 +257,22 @@ pub(crate) fn send_window_message(_hwnd: isize, _bytes: &[u8]) -> bool {
     false
 }
 
+/// The user's Pictures folder: the home folder's Pictures here.
+pub(crate) fn pictures_folder() -> Option<PathBuf> {
+    std::env::var_os("HOME").map(|home| PathBuf::from(home).join("Pictures"))
+}
+
+/// `time`'s civil date: UTC here, as there is no local time zone to ask.
+pub(crate) fn local_date(time: SystemTime) -> Option<(i32, u32, u32)> {
+    let secs = i64::try_from(time.duration_since(UNIX_EPOCH).ok()?.as_secs()).ok()?;
+    let (year, month, day) = arke_core::time::civil_from_days(secs / 86_400);
+    Some((
+        i32::try_from(year).ok()?,
+        u32::try_from(month).ok()?,
+        u32::try_from(day).ok()?,
+    ))
+}
+
 /// Labels `window` as Arke's on the taskbar: no taskbar identity here.
 pub(crate) fn label_app_window(_window: WindowRef) {}
 

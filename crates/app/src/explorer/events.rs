@@ -129,6 +129,7 @@ impl Explorer {
                 rename,
                 result,
             } => self.archive_edited(file, folder, rename, result, cx),
+            AppEvent::PhoneImportDone { job, result } => self.phone_import_done(job, result, cx),
             AppEvent::ClipboardSet {
                 result,
                 cut,

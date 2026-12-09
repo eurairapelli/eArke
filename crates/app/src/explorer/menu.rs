@@ -172,6 +172,8 @@ pub(crate) enum MenuCommand {
     SetBackground,
     /// Import this `.json` as an Arke settings backup.
     ImportSettings,
+    /// Copy the photos and videos of a phone's folder into Pictures\Phone.
+    ImportPhotos,
     /// Path bar: copy the address as plain text, without quotes.
     CopyAddress,
     /// Path bar: switch to typing a path.
@@ -297,6 +299,7 @@ const fn glyph_for(command: MenuCommand) -> Option<Icon> {
         C::Redo => Icon::Redo,
         C::OpenTerminal => Icon::Terminal,
         C::Compress => Icon::Zip,
+        C::ImportPhotos => Icon::PhoneFill,
         C::Refresh => Icon::Refresh,
         C::ViewDetails => Icon::ViewList,
         C::ViewIcons => Icon::ViewGrid,

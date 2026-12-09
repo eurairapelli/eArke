@@ -1608,6 +1608,17 @@ cmd.refresh:
   ru: "Обновить"
   fr: "Actualiser"
   ko: "새로 고침"
+cmd.import_photos:
+  en: Import photos and videos from phone
+  zh-TW: 從手機匯入相片與影片
+  zh-CN: 从手机导入照片和视频
+  de: Fotos und Videos vom Telefon importieren
+  es: Importar fotos y vídeos del teléfono
+  pt-BR: Importar fotos e vídeos do telefone
+  ja: スマートフォンから写真と動画をインポート
+  ru: "Импортировать фото и видео с телефона"
+  fr: "Importer des photos et vidéos depuis le téléphone"
+  ko: "휴대폰에서 사진 및 동영상 가져오기"
 cmd.toggle_search_mode:
   en: Switch search mode
   zh-TW: 切換搜尋模式

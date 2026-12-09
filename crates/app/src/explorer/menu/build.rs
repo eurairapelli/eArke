@@ -817,6 +817,14 @@ impl Explorer {
                 C::OpenTerminal,
             ));
         }
+        if single && *is_dir && is_phone(path) {
+            entries.push(MenuEntry::Separator);
+            entries.push(item(
+                lab("import_photos", t!("menu.import_photos")),
+                None,
+                C::ImportPhotos,
+            ));
+        }
         let name = path
             .file_name()
             .map_or_default(|n| n.to_string_lossy().into_owned());
@@ -1413,6 +1421,11 @@ fn pin_label(pinned: bool) -> Label {
     } else {
         lab("fav_add", t!("sidebar.add_favorite"))
     }
+}
+
+/// A folder on an MTP phone (its photos can be imported).
+fn is_phone(path: &std::path::Path) -> bool {
+    arke_core::remote::RemoteUrl::from_path(path).is_some_and(|url| url.scheme.is_mtp())
 }
 
 /// Images usable as a background (formats gpui can draw).

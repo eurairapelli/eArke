@@ -194,6 +194,17 @@ menu.import_settings:
   ru: "Импортировать как параметры Arke"
   fr: "Importer comme paramètres d'Arke"
   ko: "Arke 설정으로 가져오기"
+menu.import_photos:
+  en: Import photos and videos
+  zh-TW: 匯入相片與影片
+  zh-CN: 导入照片和视频
+  de: Fotos und Videos importieren
+  es: Importar fotos y vídeos
+  pt-BR: Importar fotos e vídeos
+  ja: 写真と動画をインポート
+  ru: "Импортировать фото и видео"
+  fr: "Importer des photos et vidéos"
+  ko: "사진 및 동영상 가져오기"
 openwith.title:
   en: Open with
   zh-TW: 「以…開啟」的程式

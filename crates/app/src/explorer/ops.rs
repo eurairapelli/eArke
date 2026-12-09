@@ -19,7 +19,7 @@ use gpui::{
 };
 
 use super::dnd::Writable;
-use super::{AppEvent, Explorer, spawn_thread};
+use super::{AppEvent, Explorer, ImportPhotos, spawn_thread};
 use crate::finish_first::deliver;
 use crate::shell::WindowRef;
 use crate::shell::{
@@ -3173,6 +3173,109 @@ impl Explorer {
         if failed && opened {
             self.open_ops(cx);
         }
+    }
+
+    // ───────────────────────── Phone import ─────────────────────────
+
+    pub(super) fn import_photos(
+        &mut self,
+        _: &ImportPhotos,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.start_phone_import(cx);
+    }
+
+    /// Copies the photos and videos of the phone folder shown (or selected) into
+    /// `Pictures\Phone\<year>\<month>`, in the background, with Cancel in the operation center.
+    pub(super) fn start_phone_import(&mut self, cx: &mut Context<Self>) {
+        let phone = |path: &Path| {
+            arke_core::remote::RemoteUrl::from_path(path).is_some_and(|url| url.scheme.is_mtp())
+        };
+        let sources: Vec<PathBuf> =
+            if let Some(here) = self.current_path().filter(|path| phone(path)) {
+                vec![here.to_path_buf()]
+            } else {
+                let dirs: HashSet<Arc<str>> = self.view().map_or_else(HashSet::new, |view| {
+                    view.iter()
+                        .filter(|entry| entry.is_dir_like())
+                        .map(|entry| Arc::clone(&entry.name))
+                        .collect()
+                });
+                self.selected_targets()
+                    .into_iter()
+                    .filter(|(path, name)| dirs.contains(name) && phone(path))
+                    .map(|(path, _)| path)
+                    .collect()
+            };
+        if sources.is_empty() {
+            self.notice.text = Some(t!("phone.import_where").into_owned());
+            cx.notify();
+            return;
+        }
+        let Some(pictures) = crate::platform::sys::pictures_folder() else {
+            self.notice.text = Some(t!("phone.import_no_pictures").into_owned());
+            cx.notify();
+            return;
+        };
+        let dest = pictures.join("Phone");
+        let remotes = Arc::clone(&self.services.remotes);
+        let tx = self.events_tx.clone();
+        self.running.start();
+        let (job, progress) = self.track_op("op.import", None, true, cx);
+        spawn_thread("phone-import", move || {
+            let result = crate::phone_import::import(&remotes, &sources, &dest, &progress);
+            let _ = tx.send(AppEvent::PhoneImportDone { job, result });
+        });
+    }
+
+    pub(super) fn phone_import_done(
+        &mut self,
+        job: Option<u64>,
+        result: Result<crate::phone_import::ImportSummary, String>,
+        cx: &mut Context<Self>,
+    ) {
+        self.running.finish();
+        if let Some(id) = job {
+            let done: Result<OpOutcome, ShellError> = Ok(OpOutcome::Done);
+            crate::op_center::OpCenter::finish(cx, id, "op.import", &done);
+        }
+        self.refresh_disk_space();
+        match result {
+            Ok(summary) => {
+                let mut text = if summary.cancelled {
+                    t!(
+                        "phone.import_stopped",
+                        count = arke_core::format::format_count(summary.copied)
+                    )
+                    .into_owned()
+                } else {
+                    t!(
+                        "phone.import_done",
+                        count = arke_core::format::format_count(summary.copied),
+                        dest = summary.dest.display().to_string()
+                    )
+                    .into_owned()
+                };
+                if summary.skipped > 0 {
+                    text.push(' ');
+                    text.push_str(&t!(
+                        "phone.import_skipped",
+                        count = arke_core::format::format_count(summary.skipped)
+                    ));
+                }
+                if summary.failed > 0 {
+                    text.push(' ');
+                    text.push_str(&t!(
+                        "phone.import_failed",
+                        count = arke_core::format::format_count(summary.failed)
+                    ));
+                }
+                self.notice.text = Some(text);
+            }
+            Err(error) => self.error = Some(error),
+        }
+        cx.notify();
     }
 
     #[expect(

@@ -1703,6 +1703,83 @@ op.paste:
   ru: "Вставить"
   fr: "Coller"
   ko: "붙여넣기"
+op.import:
+  en: Import from phone
+  zh-TW: 從手機匯入
+  zh-CN: 从手机导入
+  de: Vom Telefon importieren
+  es: Importar del teléfono
+  pt-BR: Importar do telefone
+  ja: スマートフォンからインポート
+  ru: "Импорт с телефона"
+  fr: "Importer depuis le téléphone"
+  ko: "휴대폰에서 가져오기"
+phone.import_where:
+  en: "Open a folder on a phone to import its photos and videos"
+  zh-TW: "請先開啟手機上的資料夾，再匯入其中的相片與影片"
+  zh-CN: "请先打开手机上的文件夹，再导入其中的照片和视频"
+  de: "Öffnen Sie einen Ordner auf einem Telefon, um seine Fotos und Videos zu importieren"
+  es: "Abra una carpeta de un teléfono para importar sus fotos y vídeos"
+  pt-BR: "Abra uma pasta de um telefone para importar as fotos e os vídeos dela"
+  ja: "スマートフォンのフォルダーを開いてから、その写真と動画をインポートしてください"
+  ru: "Откройте папку на телефоне, чтобы импортировать из нее фото и видео"
+  fr: "Ouvrez un dossier sur un téléphone pour importer ses photos et vidéos"
+  ko: "휴대폰의 폴더를 연 뒤 사진과 동영상을 가져오세요"
+phone.import_no_pictures:
+  en: "There is no Pictures folder to import into"
+  zh-TW: "沒有可匯入的 [圖片] 資料夾"
+  zh-CN: "没有可导入的“图片”文件夹"
+  de: "Es gibt keinen Ordner „Bilder“, in den importiert werden kann"
+  es: "No hay ninguna carpeta Imágenes en la que importar"
+  pt-BR: "Não há uma pasta Imagens para importar"
+  ja: "インポート先の [ピクチャ] フォルダーがありません"
+  ru: "Нет папки «Изображения» для импорта"
+  fr: "Il n'y a pas de dossier Images où importer"
+  ko: "가져올 [사진] 폴더가 없습니다"
+phone.import_done:
+  en: "Imported %{count} photos and videos into %{dest}"
+  zh-TW: "已將 %{count} 個相片與影片匯入 %{dest}"
+  zh-CN: "已将 %{count} 个照片和视频导入 %{dest}"
+  de: "%{count} Fotos und Videos nach %{dest} importiert"
+  es: "Se importaron %{count} fotos y vídeos a %{dest}"
+  pt-BR: "%{count} fotos e vídeos importados para %{dest}"
+  ja: "%{count} 個の写真と動画を %{dest} にインポートしました"
+  ru: "Импортировано фото и видео (%{count}) в %{dest}"
+  fr: "%{count} photos et vidéos importées dans %{dest}"
+  ko: "사진 및 동영상 %{count}개를 %{dest}(으)로 가져왔습니다"
+phone.import_skipped:
+  en: "%{count} were already there"
+  zh-TW: "其中 %{count} 個已存在"
+  zh-CN: "其中 %{count} 个已存在"
+  de: "%{count} waren bereits vorhanden"
+  es: "%{count} ya estaban allí"
+  pt-BR: "%{count} já estavam lá"
+  ja: "%{count} 個は既にありました"
+  ru: "%{count} уже были на месте"
+  fr: "%{count} étaient déjà présents"
+  ko: "%{count}개는 이미 있었습니다"
+phone.import_failed:
+  en: "%{count} could not be imported"
+  zh-TW: "%{count} 個無法匯入"
+  zh-CN: "%{count} 个无法导入"
+  de: "%{count} konnten nicht importiert werden"
+  es: "%{count} no se pudieron importar"
+  pt-BR: "%{count} não puderam ser importados"
+  ja: "%{count} 個をインポートできませんでした"
+  ru: "Не удалось импортировать: %{count}"
+  fr: "%{count} n'ont pas pu être importés"
+  ko: "%{count}개를 가져오지 못했습니다"
+phone.import_stopped:
+  en: "Import stopped: %{count} photos and videos were copied"
+  zh-TW: "匯入已停止：已複製 %{count} 個相片與影片"
+  zh-CN: "导入已停止：已复制 %{count} 个照片和视频"
+  de: "Import abgebrochen: %{count} Fotos und Videos wurden kopiert"
+  es: "Importación detenida: se copiaron %{count} fotos y vídeos"
+  pt-BR: "Importação interrompida: %{count} fotos e vídeos foram copiados"
+  ja: "インポートを停止しました。%{count} 個の写真と動画をコピーしました"
+  ru: "Импорт остановлен: скопировано фото и видео: %{count}"
+  fr: "Importation arrêtée : %{count} photos et vidéos ont été copiées"
+  ko: "가져오기를 중지했습니다. 사진 및 동영상 %{count}개를 복사했습니다"
 eject.done:
   en: "%{name} can be safely removed"
   zh-TW: 可以安全地移除 %{name} 了

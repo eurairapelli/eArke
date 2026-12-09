@@ -371,6 +371,7 @@ impl Explorer {
             .on_action(cx.listener(Self::go_forward))
             .on_action(cx.listener(Self::go_up))
             .on_action(cx.listener(Self::refresh))
+            .on_action(cx.listener(Self::import_photos))
             .on_action(cx.listener(Self::focus_path_bar))
             .on_action(cx.listener(Self::focus_filter))
             .on_action(cx.listener(Self::focus_search))
