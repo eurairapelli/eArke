@@ -418,6 +418,15 @@ const SURFACES: &[Surface] = &[
         sources: &["dialog:duplicates"],
     },
     Surface {
+        name: "batch rename",
+        kind: Kind::Dialog,
+        open: |ws, cx| {
+            on_a_file(ws, cx);
+            cx.dispatch_action(crate::explorer::BatchRename);
+        },
+        sources: &["dialog:batch-rename"],
+    },
+    Surface {
         name: "empty the Recycle Bin",
         kind: Kind::Dialog,
         open: |ws, cx| {
@@ -1202,6 +1211,7 @@ keyboard_reach_tests! {
     network_drive_by_keyboard => "network drive",
     archive_password_by_keyboard => "archive password",
     duplicate_files_by_keyboard => "duplicate files",
+    batch_rename_by_keyboard => "batch rename",
     empty_bin_by_keyboard => "empty the Recycle Bin",
     workspaces_by_keyboard => "workspaces",
     remove_arke_by_keyboard => "remove Arke",

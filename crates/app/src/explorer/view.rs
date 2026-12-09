@@ -188,6 +188,7 @@ impl Explorer {
             self.preview
                 .update(cx, |p, cx| p.render_quick_look(window, cx)),
             self.render_duplicates(window, cx),
+            self.render_batch_rename(window, cx),
             self.render_confirm(window, cx),
             self.render_conflicts(window, cx),
         ]
@@ -374,6 +375,7 @@ impl Explorer {
             .on_action(cx.listener(Self::refresh))
             .on_action(cx.listener(Self::import_photos))
             .on_action(cx.listener(Self::find_duplicates))
+            .on_action(cx.listener(Self::batch_rename_action))
             .on_action(cx.listener(Self::focus_path_bar))
             .on_action(cx.listener(Self::focus_filter))
             .on_action(cx.listener(Self::focus_search))

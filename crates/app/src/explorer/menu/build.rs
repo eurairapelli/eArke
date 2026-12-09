@@ -1031,6 +1031,13 @@ impl Explorer {
         if targets.iter().all(|(_, is_dir)| !*is_dir) {
             entries.push(Self::checksum_submenu());
         }
+        if !self.search.mode {
+            entries.push(item(
+                lab("batch_rename", t!("menu.batch_rename")),
+                None,
+                C::BatchRename,
+            ));
+        }
         // A folder's "New folder…" is a button here too, a click away (#190); the keyboard has it
         // in "New".
         let new_folder = new_in.then(|| {
@@ -1054,24 +1061,24 @@ impl Explorer {
             MenuEntry::Separator,
             more_options(),
             MenuEntry::Separator,
-            MenuEntry::Actions(
-                new_folder
-                    .into_iter()
-                    .chain([
-                        action(lab("cut", t!("menu.cut")), C::Cut, true),
-                        action(lab("copy", t!("menu.copy")), C::Copy, true),
-                        // Works on multiple items too: renames all selected to "name (1)",
-                        // "name (2)", ...
-                        action(
-                            lab("rename", t!("menu.rename")),
-                            C::Rename,
-                            !self.search.mode,
-                        ),
-                        action(lab("delete", t!("menu.delete")), C::Delete, true),
-                    ])
-                    .collect(),
-            ),
         ]);
+        entries.push(MenuEntry::Actions(
+            new_folder
+                .into_iter()
+                .chain([
+                    action(lab("cut", t!("menu.cut")), C::Cut, true),
+                    action(lab("copy", t!("menu.copy")), C::Copy, true),
+                    // Works on multiple items too: renames all selected to "name (1)",
+                    // "name (2)", ...
+                    action(
+                        lab("rename", t!("menu.rename")),
+                        C::Rename,
+                        !self.search.mode,
+                    ),
+                    action(lab("delete", t!("menu.delete")), C::Delete, true),
+                ])
+                .collect(),
+        ));
         entries
     }
 

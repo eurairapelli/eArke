@@ -27,6 +27,7 @@ pub(crate) use menu::{
 };
 mod archive;
 mod bar_layout;
+mod batch_rename;
 mod checks;
 mod cloud;
 mod columns;
@@ -194,6 +195,8 @@ actions!(
         ImportPhotos,
         /// Finds files with the same name, size and content in the folder shown.
         FindDuplicates,
+        /// Renames the selection with find and replace, a format and numbering.
+        BatchRename,
         FocusPathBar,
         FocusFilter,
         FocusSearch,
@@ -466,6 +469,11 @@ pub(crate) enum AppEvent {
     DuplicatesFound {
         job: Option<u64>,
         result: Result<crate::duplicates::Scan, String>,
+    },
+    /// EXIF/ID3 dates were read for a batch rename dialog.
+    BatchRenameDates {
+        token: u64,
+        dates: Vec<(usize, (i32, u32, u32))>,
     },
     /// One subfolder's size finished (None if unreadable).
     FolderSize {
@@ -1087,6 +1095,8 @@ pub(crate) struct Explorer {
     pub(crate) confirm_dialog: confirm::ConfirmDialog,
     /// "Find duplicate files…", while its dialog is open (scanning or showing groups).
     pub(crate) dup_dialog: Option<duplicates::DialogState>,
+    /// The "Batch rename" dialog, while it is open.
+    pub(crate) batch_rename: Option<batch_rename::DialogState>,
     /// Items a recycle left because they are too big for the Recycle Bin, waiting to be asked
     /// about (the dialog needs a Window; asked during render, once no other dialog is open).
     pub(crate) too_big_ask: Option<(Vec<PathBuf>, ops::OpFollowUp)>,
@@ -1444,6 +1454,7 @@ impl Explorer {
             renders: 0,
             confirm_dialog: confirm::ConfirmDialog::new(),
             dup_dialog: None,
+            batch_rename: None,
             too_big_ask: None,
             admin_ask: None,
             properties_ask: Vec::new(),

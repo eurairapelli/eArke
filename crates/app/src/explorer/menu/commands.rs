@@ -296,6 +296,7 @@ impl Explorer {
             C::ImportPhotos => self.start_phone_import(cx),
             C::Checksums(action) => self.checksums(action, cx),
             C::FindDuplicates => self.start_duplicate_scan(window, cx),
+            C::BatchRename => self.start_batch_rename(window, cx),
             // The same as the buttons in the pane row.
             C::ToggleSync => cx.emit(ExplorerEvent::ToggleSync),
             C::ToggleCompare => cx.emit(ExplorerEvent::ToggleCompare),

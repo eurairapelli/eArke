@@ -1037,6 +1037,9 @@ pub(crate) struct Settings {
     pub(crate) confirm_recycle: bool,
     /// Ask when a rename changes the extension.
     pub(crate) warn_extension_change: bool,
+    /// Batch rename rules saved in its dialog.
+    #[serde(default)]
+    pub(crate) rename_presets: Vec<crate::batch_rename::RenamePreset>,
     /// Copies, moves and deletes on the same physical drive run one after another.
     pub(crate) queue_same_drive: bool,
     /// Read copies back and compare them with their sources.
@@ -1297,6 +1300,7 @@ impl Default for Settings {
             drag_default: crate::explorer::drop_policy::DragDefault::Explorer,
             confirm_recycle: false,
             warn_extension_change: true,
+            rename_presets: Vec::new(),
             queue_same_drive: true,
             verify_copies: false,
             external_copy: String::new(),

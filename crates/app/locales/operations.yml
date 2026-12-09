@@ -1868,6 +1868,259 @@ duplicates.real_files:
   ru: "Дубликаты ищутся среди файлов на этом ПК, а не внутри архива"
   fr: "Les doublons se cherchent parmi les fichiers de ce PC, pas dans une archive"
   ko: "중복 파일은 압축 파일 내부가 아닌 이 PC의 파일에서 찾을 수 있습니다"
+batch.title:
+  en: Batch rename
+  zh-TW: 批次重新命名
+  zh-CN: 批量重命名
+  de: Mehrfach umbenennen
+  es: Cambiar nombre en lote
+  pt-BR: Renomear em lote
+  ja: 一括名前変更
+  ru: "Пакетное переименование"
+  fr: "Renommer en lot"
+  ko: "일괄 이름 바꾸기"
+batch.preview:
+  en: "%{count} items will be renamed"
+  zh-TW: "將會重新命名 %{count} 個項目"
+  zh-CN: "将重命名 %{count} 个项目"
+  de: "%{count} Elemente werden umbenannt"
+  es: "Se cambiará el nombre de %{count} elementos"
+  pt-BR: "%{count} itens serão renomeados"
+  ja: "%{count} 個の項目の名前を変更します"
+  ru: "Будет переименовано элементов: %{count}"
+  fr: "%{count} éléments seront renommés"
+  ko: "항목 %{count}개의 이름을 바꿉니다"
+batch.presets:
+  en: Presets
+  zh-TW: 預設集
+  zh-CN: 预设
+  de: Voreinstellungen
+  es: Ajustes guardados
+  pt-BR: Predefinições
+  ja: プリセット
+  ru: "Наборы"
+  fr: "Préréglages"
+  ko: "프리셋"
+batch.delete_preset:
+  en: Delete preset
+  zh-TW: 刪除預設集
+  zh-CN: 删除预设
+  de: Voreinstellung löschen
+  es: Eliminar ajuste
+  pt-BR: Excluir predefinição
+  ja: プリセットを削除
+  ru: "Удалить набор"
+  fr: "Supprimer le préréglage"
+  ko: "프리셋 삭제"
+batch.save_preset:
+  en: Save
+  zh-TW: 儲存
+  zh-CN: 保存
+  de: Speichern
+  es: Guardar
+  pt-BR: Salvar
+  ja: 保存
+  ru: "Сохранить"
+  fr: "Enregistrer"
+  ko: "저장"
+batch.new_preset:
+  en: Save as preset…
+  zh-TW: 儲存為預設集…
+  zh-CN: 保存为预设…
+  de: Als Voreinstellung speichern…
+  es: Guardar como ajuste…
+  pt-BR: Salvar como predefinição…
+  ja: プリセットとして保存…
+  ru: "Сохранить как набор…"
+  fr: "Enregistrer comme préréglage…"
+  ko: "프리셋으로 저장…"
+batch.preset_name:
+  en: Preset name
+  zh-TW: 預設集名稱
+  zh-CN: 预设名称
+  de: Name der Voreinstellung
+  es: Nombre del ajuste
+  pt-BR: Nome da predefinição
+  ja: プリセット名
+  ru: "Название набора"
+  fr: "Nom du préréglage"
+  ko: "프리셋 이름"
+batch.find:
+  en: Find
+  zh-TW: 尋找
+  zh-CN: 查找
+  de: Suchen
+  es: Buscar
+  pt-BR: Localizar
+  ja: 検索
+  ru: "Найти"
+  fr: "Rechercher"
+  ko: "찾기"
+batch.replace:
+  en: Replace with
+  zh-TW: 取代為
+  zh-CN: 替换为
+  de: Ersetzen durch
+  es: Reemplazar por
+  pt-BR: Substituir por
+  ja: 置換後の文字列
+  ru: "Заменить на"
+  fr: "Remplacer par"
+  ko: "바꿀 내용"
+batch.regex:
+  en: Regular expression
+  zh-TW: 規則運算式
+  zh-CN: 正则表达式
+  de: Regulärer Ausdruck
+  es: Expresión regular
+  pt-BR: Expressão regular
+  ja: 正規表現
+  ru: "Регулярное выражение"
+  fr: "Expression régulière"
+  ko: "정규식"
+batch.format:
+  en: New name
+  zh-TW: 新名稱
+  zh-CN: 新名称
+  de: Neuer Name
+  es: Nombre nuevo
+  pt-BR: Novo nome
+  ja: 新しい名前
+  ru: "Новое имя"
+  fr: "Nouveau nom"
+  ko: "새 이름"
+batch.tokens:
+  en: "Use {name}, {ext}, {n} and {date}"
+  zh-TW: "可用 {name}、{ext}、{n} 與 {date}"
+  zh-CN: "可用 {name}、{ext}、{n} 和 {date}"
+  de: "{name}, {ext}, {n} und {date} einsetzen"
+  es: "Use {name}, {ext}, {n} y {date}"
+  pt-BR: "Use {name}, {ext}, {n} e {date}"
+  ja: "{name}、{ext}、{n}、{date} が使えます"
+  ru: "Можно использовать {name}, {ext}, {n} и {date}"
+  fr: "Utilisez {name}, {ext}, {n} et {date}"
+  ko: "{name}, {ext}, {n}, {date}을(를) 사용할 수 있습니다"
+batch.start:
+  en: Start at
+  zh-TW: 起始編號
+  zh-CN: 起始编号
+  de: Beginnen bei
+  es: Empezar en
+  pt-BR: Começar em
+  ja: 開始番号
+  ru: "Начать с"
+  fr: "Commencer à"
+  ko: "시작 번호"
+batch.digits:
+  en: Digits
+  zh-TW: 位數
+  zh-CN: 位数
+  de: Stellen
+  es: Dígitos
+  pt-BR: Dígitos
+  ja: 桁数
+  ru: "Цифр"
+  fr: "Chiffres"
+  ko: "자릿수"
+batch.rename:
+  en: Rename
+  zh-TW: 重新命名
+  zh-CN: 重命名
+  de: Umbenennen
+  es: Cambiar nombre
+  pt-BR: Renomear
+  ja: 名前を変更
+  ru: "Переименовать"
+  fr: "Renommer"
+  ko: "이름 바꾸기"
+batch.change:
+  en: "%{old} → %{new}"
+  zh-TW: "%{old} → %{new}"
+  zh-CN: "%{old} → %{new}"
+  de: "%{old} → %{new}"
+  es: "%{old} → %{new}"
+  pt-BR: "%{old} → %{new}"
+  ja: "%{old} → %{new}"
+  ru: "%{old} → %{new}"
+  fr: "%{old} → %{new}"
+  ko: "%{old} → %{new}"
+batch.same:
+  en: "“%{name}” keeps its name"
+  zh-TW: "「%{name}」維持原名"
+  zh-CN: "“%{name}”保持原名"
+  de: "„%{name}“ behält seinen Namen"
+  es: "“%{name}” conserva su nombre"
+  pt-BR: "“%{name}” mantém o nome"
+  ja: "「%{name}」は名前を変えません"
+  ru: "«%{name}» сохраняет имя"
+  fr: "« %{name} » garde son nom"
+  ko: "“%{name}”은(는) 이름을 유지합니다"
+batch.problem:
+  en: "%{old} → %{new}: %{problem}"
+  zh-TW: "%{old} → %{new}：%{problem}"
+  zh-CN: "%{old} → %{new}：%{problem}"
+  de: "%{old} → %{new}: %{problem}"
+  es: "%{old} → %{new}: %{problem}"
+  pt-BR: "%{old} → %{new}: %{problem}"
+  ja: "%{old} → %{new}: %{problem}"
+  ru: "%{old} → %{new}: %{problem}"
+  fr: "%{old} → %{new} : %{problem}"
+  ko: "%{old} → %{new}: %{problem}"
+batch.bad_regex:
+  en: "The regular expression is not valid: %{error}"
+  zh-TW: "規則運算式無效：%{error}"
+  zh-CN: "正则表达式无效：%{error}"
+  de: "Der reguläre Ausdruck ist ungültig: %{error}"
+  es: "La expresión regular no es válida: %{error}"
+  pt-BR: "A expressão regular não é válida: %{error}"
+  ja: "正規表現が無効です: %{error}"
+  ru: "Регулярное выражение неверно: %{error}"
+  fr: "L'expression régulière n'est pas valide : %{error}"
+  ko: "정규식이 올바르지 않습니다: %{error}"
+batch.unknown_token:
+  en: "Unknown placeholder %{token}"
+  zh-TW: "未知的佔位符 %{token}"
+  zh-CN: "未知的占位符 %{token}"
+  de: "Unbekannter Platzhalter %{token}"
+  es: "Marcador desconocido %{token}"
+  pt-BR: "Espaço reservado desconhecido %{token}"
+  ja: "不明なプレースホルダー %{token}"
+  ru: "Неизвестный заполнитель %{token}"
+  fr: "Paramètre inconnu %{token}"
+  ko: "알 수 없는 자리표시자 %{token}"
+batch.taken:
+  en: "“%{name}” is already used"
+  zh-TW: "「%{name}」已被使用"
+  zh-CN: "“%{name}”已被使用"
+  de: "„%{name}“ wird bereits verwendet"
+  es: "“%{name}” ya está en uso"
+  pt-BR: "“%{name}” já está em uso"
+  ja: "「%{name}」は既に使われています"
+  ru: "«%{name}» уже используется"
+  fr: "« %{name} » est déjà utilisé"
+  ko: "“%{name}”이(가) 이미 사용 중입니다"
+batch.select_files:
+  en: Select files or folders to rename
+  zh-TW: 請選取要重新命名的檔案或資料夾
+  zh-CN: 请选择要重命名的文件或文件夹
+  de: Wählen Sie Dateien oder Ordner zum Umbenennen
+  es: Seleccione archivos o carpetas para cambiar el nombre
+  pt-BR: Selecione arquivos ou pastas para renomear
+  ja: 名前を変更するファイルまたはフォルダーを選択してください
+  ru: "Выберите файлы или папки для переименования"
+  fr: "Sélectionnez les fichiers ou dossiers à renommer"
+  ko: "이름을 바꿀 파일이나 폴더를 선택하세요"
+batch.real_files:
+  en: Batch rename needs files on this PC, not inside an archive
+  zh-TW: 批次重新命名需要本機上的檔案，不能是壓縮檔內的項目
+  zh-CN: 批量重命名需要本机上的文件，不能是压缩包内的项目
+  de: Mehrfach umbenennen braucht Dateien auf diesem PC, keine in einem Archiv
+  es: El cambio de nombre en lote necesita archivos de este PC, no de un archivo comprimido
+  pt-BR: Renomear em lote precisa de arquivos neste PC, não dentro de um arquivo compactado
+  ja: 一括名前変更にはこの PC 上のファイルが必要です。アーカイブ内は使えません
+  ru: "Для пакетного переименования нужны файлы на этом ПК, а не внутри архива"
+  fr: "Renommer en lot nécessite des fichiers de ce PC, pas d'une archive"
+  ko: "일괄 이름 바꾸기는 압축 파일 내부가 아닌 이 PC의 파일에 사용할 수 있습니다"
 checksum.copied_one:
   en: The hash is on the clipboard
   zh-TW: 雜湊已複製到剪貼簿

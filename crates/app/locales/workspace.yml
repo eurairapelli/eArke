@@ -1630,6 +1630,17 @@ cmd.find_duplicates:
   ru: "Найти дубликаты файлов"
   fr: "Rechercher les fichiers en double"
   ko: "중복 파일 찾기"
+cmd.batch_rename:
+  en: Batch rename
+  zh-TW: 批次重新命名
+  zh-CN: 批量重命名
+  de: Mehrfach umbenennen
+  es: Cambiar nombre en lote
+  pt-BR: Renomear em lote
+  ja: 一括名前変更
+  ru: "Пакетное переименование"
+  fr: "Renommer en lot"
+  ko: "일괄 이름 바꾸기"
 cmd.toggle_search_mode:
   en: Switch search mode
   zh-TW: 切換搜尋模式

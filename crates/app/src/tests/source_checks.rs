@@ -693,6 +693,10 @@ const SHARED_STATE: &[(&str, &str)] = &[
         "api.rs NOTIFY",
         "the queue of events for client windows, read by its own thread; never drawn",
     ),
+    (
+        "explorer/batch_rename.rs NEXT_BATCH",
+        "a counter for the batch rename dialog's token; never drawn",
+    ),
     ("brand.rs LARGE", "the logo, decoded once; never changes"),
     ("brand.rs SMALL", "the logo, decoded once; never changes"),
     (

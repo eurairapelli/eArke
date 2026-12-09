@@ -132,6 +132,9 @@ impl Explorer {
             AppEvent::PhoneImportDone { job, result } => self.phone_import_done(job, result, cx),
             AppEvent::ChecksumsDone { job, result } => self.checksums_done(job, result, cx),
             AppEvent::DuplicatesFound { job, result } => self.duplicates_done(job, result, cx),
+            AppEvent::BatchRenameDates { token, dates } => {
+                self.batch_rename_dates(token, dates, cx);
+            }
             AppEvent::ClipboardSet {
                 result,
                 cut,

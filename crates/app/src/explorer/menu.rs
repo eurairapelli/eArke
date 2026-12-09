@@ -178,6 +178,8 @@ pub(crate) enum MenuCommand {
     Checksums(crate::checksums::ChecksumAction),
     /// Find files with the same name, size and content in the folder shown.
     FindDuplicates,
+    /// Rename the selection with find and replace, a format and numbering.
+    BatchRename,
     /// Path bar: copy the address as plain text, without quotes.
     CopyAddress,
     /// Path bar: switch to typing a path.
@@ -293,7 +295,7 @@ const fn glyph_for(command: MenuCommand) -> Option<Icon> {
         C::Cut | C::DropMove | C::MoveToPeer => Icon::Cut,
         C::Copy | C::CopyAddress | C::DropCopy | C::CopyToPeer | C::CopyText => Icon::Copy,
         C::Paste => Icon::Paste,
-        C::Rename | C::EditAddress => Icon::Rename,
+        C::Rename | C::EditAddress | C::BatchRename => Icon::Rename,
         C::Delete | C::DeleteForever | C::ClearHistory | C::DropRecycle | C::DropDelete => {
             Icon::Trash
         }

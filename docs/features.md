@@ -89,6 +89,10 @@ used. Feedback in [issues](https://github.com/Koimsurai/Arke/issues) is welcome.
 - Find duplicate files in the folder shown (subfolders too): same name and size first, then
   SHA-256. The dialog groups them, lets you keep one per group, and deletes the rest to the
   Recycle Bin. Hardlinks are left out, since deleting one frees no space.
+- Batch rename from the context menu: find and replace (plain or regular expression), a new-name
+  format with `{name}`, `{ext}`, `{n}` and `{date}`, numbering, a live preview, and named presets.
+  `{date}` is a photo's EXIF or an audio file's ID3 date when there is one, else the modified
+  date.
 
 ## Places
 
