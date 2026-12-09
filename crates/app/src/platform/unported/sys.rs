@@ -252,6 +252,11 @@ pub(crate) fn serve_window_requests(
 ) {
 }
 
+/// Sends an integration API event to a client window: no windows here.
+pub(crate) fn send_window_message(_hwnd: isize, _bytes: &[u8]) -> bool {
+    false
+}
+
 /// Labels `window` as Arke's on the taskbar: no taskbar identity here.
 pub(crate) fn label_app_window(_window: WindowRef) {}
 

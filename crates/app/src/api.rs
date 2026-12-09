@@ -14,11 +14,16 @@
 //! for the UI thread ([`Action`]), with `{"v":1,"ok":true}` as the reply at once. `search` asks
 //! the computer index the app published (`global_search::search_published`) on a helper thread,
 //! and is answered with its hits when they arrive, or `unavailable` after [`SEARCH_TIMEOUT`].
+//!
+//! A client that needs to follow a window instead of asking can `subscribe`: its folder and
+//! selection changes are sent to the client's window as `WM_COPYDATA` from a background thread
+//! ([`start_notifications`]), so no window procedure waits on a client.
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
 use parking_lot::Mutex;
@@ -119,7 +124,43 @@ pub(crate) enum Request {
         /// Most hits to return, 1 to [`MAX_SEARCH_LIMIT`]
         limit: usize,
     },
+    /// A client window asked to hear about folder and selection changes.
+    Subscribe {
+        /// The client's own window, where events are sent (`WM_COPYDATA`).
+        client: isize,
+        /// Only this Arke window's events, or every window's when `None`.
+        window: Option<isize>,
+        events: EventMask,
+    },
+    /// Stops events for a subscription.
+    Unsubscribe {
+        subscription: u64,
+    },
 }
+
+/// Which changes a subscription wants.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct EventMask {
+    pub(crate) folder: bool,
+    pub(crate) selection: bool,
+}
+
+/// One client window waiting for events.
+struct Subscription {
+    id: u64,
+    /// Where events are sent (`WM_COPYDATA`).
+    client: isize,
+    /// Only this Arke window's events, or every window's when `None`.
+    window: Option<isize>,
+    events: EventMask,
+}
+
+/// Most subscriptions kept; it is a few windows, not a broadcast service.
+const MAX_SUBSCRIPTIONS: usize = 64;
+
+static SUBSCRIPTIONS: Mutex<Vec<Subscription>> = Mutex::new(Vec::new());
+static NEXT_SUBSCRIPTION: AtomicU64 = AtomicU64::new(1);
+static NOTIFY: OnceLock<flume::Sender<(isize, Vec<u8>)>> = OnceLock::new();
 
 /// How many hits a `search` returns when it doesn't say.
 const DEFAULT_SEARCH_LIMIT: usize = 50;
@@ -223,6 +264,14 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Request, ApiError> {
             Some(_) => Err(bad("\"id\" is not a string")),
         },
         "search" => parse_search(object),
+        "subscribe" => parse_subscribe(object),
+        "unsubscribe" => match object.get("subscription") {
+            Some(value) => value
+                .as_u64()
+                .map(|subscription| Request::Unsubscribe { subscription })
+                .ok_or_else(|| bad("\"subscription\" is not a number")),
+            None => Err(bad("\"subscription\" is missing")),
+        },
         other => Err(ApiError::new(
             ErrorCode::UnknownCommand,
             format!("unknown cmd \"{other}\""),
@@ -260,6 +309,62 @@ fn parse_search(object: &Map<String, Value>) -> Result<Request, ApiError> {
         Some(_) => return Err(bad("\"scope\" is not a string")),
     }
     Ok(Request::Search { query, limit })
+}
+
+/// `"hwnd"` and `"window"`: a window handle as `"0x1A2B"` or a number.
+fn parse_hwnd(object: &Map<String, Value>, field: &str) -> Result<Option<isize>, ApiError> {
+    let Some(value) = object.get(field) else {
+        return Ok(None);
+    };
+    let text = match value {
+        Value::String(text) => text.trim().to_owned(),
+        Value::Number(number) => number.to_string(),
+        _ => return Err(bad(format!("\"{field}\" is not a window handle"))),
+    };
+    let parsed = if let Some(hex) = text.strip_prefix("0x").or_else(|| text.strip_prefix("0X")) {
+        usize::from_str_radix(hex, 16).ok()
+    } else {
+        text.parse::<usize>().ok()
+    };
+    parsed
+        .map(|value| Some(value.cast_signed()))
+        .ok_or_else(|| bad(format!("\"{field}\" is not a window handle")))
+}
+
+fn parse_subscribe(object: &Map<String, Value>) -> Result<Request, ApiError> {
+    let client = parse_hwnd(object, "hwnd")?
+        .ok_or_else(|| bad("\"hwnd\" is missing: it is where events are sent"))?;
+    let window = parse_hwnd(object, "window")?;
+    let events = match object.get("events") {
+        None => EventMask {
+            folder: true,
+            selection: true,
+        },
+        Some(Value::Array(items)) if !items.is_empty() => {
+            let mut events = EventMask {
+                folder: false,
+                selection: false,
+            };
+            for item in items {
+                match item.as_str() {
+                    Some("folder") => events.folder = true,
+                    Some("selection") => events.selection = true,
+                    _ => {
+                        return Err(bad(
+                            "\"events\" holds something other than \"folder\" or \"selection\"",
+                        ));
+                    }
+                }
+            }
+            events
+        }
+        Some(_) => return Err(bad("\"events\" is not a non-empty array")),
+    };
+    Ok(Request::Subscribe {
+        client,
+        window,
+        events,
+    })
 }
 
 fn parse_open(object: &Map<String, Value>) -> Result<Request, ApiError> {
@@ -325,8 +430,40 @@ pub(crate) fn encode_request(request: &Request) -> String {
             "limit": limit,
             "scope": "computer",
         }),
+        Request::Subscribe {
+            client,
+            window,
+            events,
+        } => {
+            let mut value = json!({
+                "v": VERSION,
+                "cmd": "subscribe",
+                "hwnd": hwnd_text(*client),
+                "events": events_json(*events),
+            });
+            if let Some(window) = window {
+                value["window"] = json!(hwnd_text(*window));
+            }
+            value
+        }
+        Request::Unsubscribe { subscription } => json!({
+            "v": VERSION,
+            "cmd": "unsubscribe",
+            "subscription": subscription,
+        }),
     };
     value.to_string()
+}
+
+fn events_json(events: EventMask) -> Vec<&'static str> {
+    let mut list = Vec::new();
+    if events.folder {
+        list.push("folder");
+    }
+    if events.selection {
+        list.push("selection");
+    }
+    list
 }
 
 /// A request from the command line with its relative path made absolute: it means the folder the
@@ -537,6 +674,25 @@ fn respond(
     match request {
         Request::State { selection } => Ok((state_json(&env.snapshot(), selection), None)),
         Request::Commands => Ok((commands_json(), None)),
+        Request::Subscribe {
+            client,
+            window,
+            events,
+        } => {
+            let window = window.or(match target {
+                Target::Window(hwnd) => Some(hwnd),
+                Target::LastUsed => None,
+            });
+            let id = subscribe(client, window, events);
+            Ok((
+                json!({ "v": VERSION, "ok": true, "subscription": id }),
+                None,
+            ))
+        }
+        Request::Unsubscribe { subscription } => Ok((
+            json!({ "v": VERSION, "ok": true, "removed": unsubscribe(subscription) }),
+            None,
+        )),
         Request::Search { query, limit } => {
             // A `WM_COPYDATA` is answered in the window procedure, on the UI thread, which a
             // query must never hold: only the pipe (`arke.exe --api`) searches.
@@ -1041,7 +1197,16 @@ pub(crate) fn publish(window: u64, hwnd: isize, active_tab: usize, tabs: &[TabIn
     }
     let key = WindowKey::of(hwnd, active_tab, tabs);
     let state = Arc::new(window_state(hwnd, active_tab, tabs));
-    WINDOWS.lock().insert(window, Published { key, state });
+    let previous = WINDOWS.lock().insert(
+        window,
+        Published {
+            key,
+            state: Arc::clone(&state),
+        },
+    );
+    if let Some(previous) = previous {
+        emit_events(&previous.state, &state);
+    }
     true
 }
 
@@ -1069,7 +1234,140 @@ pub(crate) fn window_state(hwnd: isize, active_tab: usize, tabs: &[TabInput<'_>]
 
 /// A window closed.
 pub(crate) fn forget(window: u64) {
-    WINDOWS.lock().remove(&window);
+    let hwnd = WINDOWS.lock().remove(&window).map(|p| p.state.hwnd);
+    if let Some(hwnd) = hwnd {
+        // Subscriptions for that window go with it; all-windows ones stay.
+        SUBSCRIPTIONS
+            .lock()
+            .retain(|subscription| subscription.window != Some(hwnd));
+    }
+}
+
+/// Starts the thread that sends events to client windows, once per process.
+pub(crate) fn start_notifications() {
+    // Bounded: a client that stops reading loses events rather than growing Arke's memory; it can
+    // always ask `state` again. 1024 is far more than a person's clicking and typing makes.
+    let (tx, rx) = flume::bounded(1024);
+    if NOTIFY.set(tx).is_err() {
+        return;
+    }
+    let _ = std::thread::Builder::new()
+        .name("api-events".into())
+        .spawn(move || {
+            for (client, bytes) in rx {
+                let _ = crate::platform::sys::send_window_message(client, &bytes);
+            }
+        });
+}
+
+fn subscribe(client: isize, window: Option<isize>, events: EventMask) -> u64 {
+    let mut subscriptions = SUBSCRIPTIONS.lock();
+    if let Some(subscription) = subscriptions
+        .iter_mut()
+        .find(|s| s.client == client && s.window == window)
+    {
+        subscription.events = events;
+        return subscription.id;
+    }
+    let id = NEXT_SUBSCRIPTION.fetch_add(1, Ordering::Relaxed) + 1;
+    if subscriptions.len() >= MAX_SUBSCRIPTIONS {
+        subscriptions.remove(0);
+    }
+    subscriptions.push(Subscription {
+        id,
+        client,
+        window,
+        events,
+    });
+    id
+}
+
+fn unsubscribe(id: u64) -> bool {
+    let mut subscriptions = SUBSCRIPTIONS.lock();
+    let len = subscriptions.len();
+    subscriptions.retain(|subscription| subscription.id != id);
+    subscriptions.len() != len
+}
+
+/// Which event a change is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum EventKind {
+    Folder,
+    Selection,
+}
+
+/// The events between two states of one window (the active tab's active pane), with their JSON.
+fn event_changes(before: &WindowState, after: &WindowState) -> Vec<(EventKind, Value)> {
+    let Some(before_tab) = before.tabs.get(before.active_tab) else {
+        return Vec::new();
+    };
+    let Some(after_tab) = after.tabs.get(after.active_tab) else {
+        return Vec::new();
+    };
+    let Some(before_pane) = before_tab.panes.get(before_tab.active_pane) else {
+        return Vec::new();
+    };
+    let Some(after_pane) = after_tab.panes.get(after_tab.active_pane) else {
+        return Vec::new();
+    };
+    let mut events = Vec::new();
+    if before_pane.location != after_pane.location {
+        events.push((
+            EventKind::Folder,
+            json!({
+                "v": VERSION,
+                "event": "folder",
+                "window": hwnd_text(after.hwnd),
+                "tab": after.active_tab,
+                "pane": after_tab.active_pane,
+                "location": location_json(&after_pane.location),
+            }),
+        ));
+    }
+    if before_pane.selection != after_pane.selection {
+        events.push((
+            EventKind::Selection,
+            json!({
+                "v": VERSION,
+                "event": "selection",
+                "window": hwnd_text(after.hwnd),
+                "tab": after.active_tab,
+                "pane": after_tab.active_pane,
+                "location": location_json(&after_pane.location),
+                "selection": after_pane.selection,
+            }),
+        ));
+    }
+    events
+}
+
+/// The events one window's new state has, for every subscription that wants them.
+fn emit_events(before: &WindowState, after: &WindowState) {
+    let events: Vec<(EventKind, Vec<u8>)> = event_changes(before, after)
+        .into_iter()
+        .map(|(kind, event)| (kind, event.to_string().into_bytes()))
+        .collect();
+    if events.is_empty() {
+        return;
+    }
+    let Some(sender) = NOTIFY.get() else {
+        return;
+    };
+    let subscriptions = SUBSCRIPTIONS.lock();
+    for subscription in subscriptions
+        .iter()
+        .filter(|s| s.window.is_none_or(|hwnd| hwnd == after.hwnd))
+    {
+        for (kind, event) in &events {
+            let wanted = match kind {
+                EventKind::Folder => subscription.events.folder,
+                EventKind::Selection => subscription.events.selection,
+            };
+            if wanted {
+                let _ = sender.try_send((subscription.client, event.clone()));
+            }
+        }
+    }
 }
 
 /// The GPUI window id of the workspace window `hwnd`.
@@ -1278,6 +1576,74 @@ mod tests {
                 id: "refresh".into()
             })
         );
+    }
+
+    #[test]
+    fn subscribe_requests_parse_and_encode() {
+        assert_eq!(
+            parse(br#"{"v":1,"cmd":"subscribe","hwnd":"0x1234"}"#),
+            Ok(Request::Subscribe {
+                client: 0x1234,
+                window: None,
+                events: EventMask {
+                    folder: true,
+                    selection: true
+                },
+            })
+        );
+        assert_eq!(
+            parse(
+                br#"{"v":1,"cmd":"subscribe","hwnd":"0x1234","window":"0x99","events":["selection"]}"#
+            ),
+            Ok(Request::Subscribe {
+                client: 0x1234,
+                window: Some(0x99),
+                events: EventMask {
+                    folder: false,
+                    selection: true
+                },
+            })
+        );
+        assert_eq!(
+            parse(br#"{"v":1,"cmd":"unsubscribe","subscription":7}"#),
+            Ok(Request::Unsubscribe { subscription: 7 })
+        );
+        let request = Request::Subscribe {
+            client: 0x1234,
+            window: Some(0x99),
+            events: EventMask {
+                folder: false,
+                selection: true,
+            },
+        };
+        assert_eq!(parse(encode_request(&request).as_bytes()), Ok(request));
+    }
+
+    #[test]
+    fn events_say_what_changed() {
+        let state = |location, selection: &[&str]| WindowState {
+            hwnd: 0x1234,
+            active_tab: 0,
+            tabs: vec![TabState {
+                active_pane: 0,
+                panes: vec![PaneState {
+                    location,
+                    selection: selection.iter().map(|s| (*s).to_owned()).collect(),
+                }],
+            }],
+        };
+        let a = state(Location::Folder(PathBuf::from(r"C:\a")), &[r"C:\a\one.txt"]);
+        let b = state(Location::Folder(PathBuf::from(r"C:\b")), &[r"C:\b\two.txt"]);
+        let changes = event_changes(&a, &b);
+        assert_eq!(changes.len(), 2);
+        assert_eq!(changes[0].0, EventKind::Folder);
+        assert_eq!(changes[0].1["event"], "folder");
+        assert_eq!(changes[0].1["window"], "0x1234");
+        assert_eq!(changes[0].1["location"]["path"], r"C:\b");
+        assert_eq!(changes[1].0, EventKind::Selection);
+        assert_eq!(changes[1].1["event"], "selection");
+        assert_eq!(changes[1].1["selection"], json!([r"C:\b\two.txt"]));
+        assert!(event_changes(&b, &b).is_empty(), "nothing changed");
     }
 
     #[test]
@@ -1506,6 +1872,23 @@ mod tests {
                 query: "報告 ext:pdf".into(),
                 limit: 7,
             },
+            Request::Subscribe {
+                client: 0x1234,
+                window: Some(0x99),
+                events: EventMask {
+                    folder: true,
+                    selection: false,
+                },
+            },
+            Request::Subscribe {
+                client: 0x1234,
+                window: None,
+                events: EventMask {
+                    folder: true,
+                    selection: true,
+                },
+            },
+            Request::Unsubscribe { subscription: 7 },
         ] {
             assert_eq!(parse(encode_request(&request).as_bytes()), Ok(request));
         }
