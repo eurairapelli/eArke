@@ -454,6 +454,11 @@ pub(crate) enum AppEvent {
         job: Option<u64>,
         result: Result<crate::phone_import::ImportSummary, String>,
     },
+    /// Checksums were copied, or a list was checked.
+    ChecksumsDone {
+        job: Option<u64>,
+        result: Result<crate::checksums::Outcome, String>,
+    },
     /// One subfolder's size finished (None if unreadable).
     FolderSize {
         dir: PathBuf,

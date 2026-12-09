@@ -65,6 +65,7 @@ mod bench_list;
 mod brand;
 mod build_info;
 mod caption;
+mod checksums;
 mod child_hosts;
 mod cli;
 mod cloud_places;

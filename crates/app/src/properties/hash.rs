@@ -1,9 +1,12 @@
-//! The SHA-256 checksum the user asks for: the file is read on one thread and hashed on
-//! another, so disk and CPU work overlap.
+//! The checksums the user asks for: the file is read on one thread and hashed on another, so disk
+//! and CPU work overlap.
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use md5::Md5;
+use sha1::Sha1;
+use sha2::digest::DynDigest;
 use sha2::{Digest, Sha256};
 
 /// How much of a file a checksum reads at a time.
@@ -11,16 +14,42 @@ const HASH_BUFFER: usize = 1024 * 1024;
 /// Buffers passed between the thread that reads a file and the one that hashes it.
 const HASH_BUFFERS: usize = 3;
 
-/// SHA-256 of a file, in lowercase hex; `Ok(None)` when cancelled. `progress` gets the percent
+/// A checksum the app can compute.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum HashAlgorithm {
+    Sha256,
+    Sha1,
+    Md5,
+}
+
+impl HashAlgorithm {
+    /// The file extensions a checksum list for it usually has.
+    pub(crate) const fn extensions(self) -> &'static [&'static str] {
+        match self {
+            Self::Sha256 => &["sha256", "sha256sum"],
+            Self::Sha1 => &["sha1", "sha1sum"],
+            Self::Md5 => &["md5", "md5sum"],
+        }
+    }
+}
+
+/// The hash of a file, in lowercase hex; `Ok(None)` when cancelled. `progress` gets the percent
 /// read whenever it changes. Background thread.
-pub(super) fn hash_file(
+pub(crate) fn hash_file(
     fs: &dyn arke_core::Fs,
     path: &Path,
     total: u64,
+    algorithm: HashAlgorithm,
     cancel: &AtomicBool,
     progress: &mut dyn FnMut(u8),
 ) -> std::io::Result<Option<String>> {
-    hash_reader(fs.open_sequential(path)?, total, cancel, progress)
+    hash_reader(
+        fs.open_sequential(path)?,
+        total,
+        algorithm,
+        cancel,
+        progress,
+    )
 }
 
 /// Fills `buf` from `reader`; shorter only at the end of the data.
@@ -37,11 +66,12 @@ fn read_full(reader: &mut impl std::io::Read, buf: &mut [u8]) -> std::io::Result
     Ok(filled)
 }
 
-/// SHA-256 of everything `reader` yields. One thread reads into a few big buffers while this one
+/// The hash of everything `reader` yields. One thread reads into a few big buffers while this one
 /// hashes the previous, so disk and CPU work overlap. `total` only scales `progress`.
 fn hash_reader<R: std::io::Read + Send>(
     mut reader: R,
     total: u64,
+    algorithm: HashAlgorithm,
     cancel: &AtomicBool,
     progress: &mut dyn FnMut(u8),
 ) -> std::io::Result<Option<String>> {
@@ -73,7 +103,11 @@ fn hash_reader<R: std::io::Read + Send>(
                 }
             }
         });
-        let mut hasher = Sha256::new();
+        let mut hasher: Box<dyn DynDigest> = match algorithm {
+            HashAlgorithm::Sha256 => Box::new(Sha256::new()),
+            HashAlgorithm::Sha1 => Box::new(Sha1::new()),
+            HashAlgorithm::Md5 => Box::new(Md5::new()),
+        };
         let (mut read, mut shown) = (0u64, 0u8);
         // The reader hanging up (end of the file) ends the loop.
         while let Ok(filled) = full_rx.recv() {
@@ -103,15 +137,21 @@ mod hash_tests {
     use super::*;
     use std::io::{Cursor, Read};
 
-    fn expected(data: &[u8]) -> String {
-        arke_core::format::hex(&Sha256::digest(data))
+    fn expected(data: &[u8], algorithm: HashAlgorithm) -> String {
+        let digest: Vec<u8> = match algorithm {
+            HashAlgorithm::Sha256 => Sha256::digest(data).to_vec(),
+            HashAlgorithm::Sha1 => Sha1::digest(data).to_vec(),
+            HashAlgorithm::Md5 => Md5::digest(data).to_vec(),
+        };
+        arke_core::format::hex(&digest)
     }
 
-    fn hash(data: &[u8]) -> String {
+    fn hash(data: &[u8], algorithm: HashAlgorithm) -> String {
         let cancel = AtomicBool::new(false);
         hash_reader(
             Cursor::new(data.to_vec()),
             data.len() as u64,
+            algorithm,
             &cancel,
             &mut |_| {},
         )
@@ -126,12 +166,20 @@ mod hash_tests {
     #[test]
     fn known_vectors() {
         assert_eq!(
-            hash(b""),
+            hash(b"", HashAlgorithm::Sha256),
             "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
         );
         assert_eq!(
-            hash(b"abc"),
+            hash(b"abc", HashAlgorithm::Sha256),
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        assert_eq!(
+            hash(b"abc", HashAlgorithm::Sha1),
+            "a9993e364706816aba3e25717850c26c9cd0d89d"
+        );
+        assert_eq!(
+            hash(b"abc", HashAlgorithm::Md5),
+            "900150983cd24fb0d6963f7d28e17f72"
         );
     }
 
@@ -148,7 +196,17 @@ mod hash_tests {
             (HASH_BUFFERS * 3) * HASH_BUFFER + 17,
         ] {
             let data = pattern(len);
-            assert_eq!(hash(&data), expected(&data), "{len} bytes");
+            for algorithm in [
+                HashAlgorithm::Sha256,
+                HashAlgorithm::Sha1,
+                HashAlgorithm::Md5,
+            ] {
+                assert_eq!(
+                    hash(&data, algorithm),
+                    expected(&data, algorithm),
+                    "{len} bytes"
+                );
+            }
         }
     }
 
@@ -166,10 +224,16 @@ mod hash_tests {
     fn short_reads_still_fill_the_buffers() {
         let data = pattern(HASH_BUFFER + 12345);
         let cancel = AtomicBool::new(false);
-        let got = hash_reader(Trickle(Cursor::new(data.clone())), 0, &cancel, &mut |_| {})
-            .expect("hashes")
-            .expect("not cancelled");
-        assert_eq!(got, expected(&data));
+        let got = hash_reader(
+            Trickle(Cursor::new(data.clone())),
+            0,
+            HashAlgorithm::Sha256,
+            &cancel,
+            &mut |_| {},
+        )
+        .expect("hashes")
+        .expect("not cancelled");
+        assert_eq!(got, expected(&data, HashAlgorithm::Sha256));
     }
 
     #[test]
@@ -180,6 +244,7 @@ mod hash_tests {
         hash_reader(
             Cursor::new(data.clone()),
             data.len() as u64,
+            HashAlgorithm::Sha256,
             &cancel,
             &mut |p| seen.push(p),
         )
@@ -193,7 +258,14 @@ mod hash_tests {
     fn cancelled_before_start_gives_none() {
         let cancel = AtomicBool::new(true);
         let data = pattern(3 * HASH_BUFFER);
-        let got = hash_reader(Cursor::new(data), 0, &cancel, &mut |_| {}).expect("no error");
+        let got = hash_reader(
+            Cursor::new(data),
+            0,
+            HashAlgorithm::Sha256,
+            &cancel,
+            &mut |_| {},
+        )
+        .expect("no error");
         assert_eq!(got, None);
     }
 
@@ -204,6 +276,7 @@ mod hash_tests {
         let got = hash_reader(
             Cursor::new(data.clone()),
             data.len() as u64,
+            HashAlgorithm::Sha256,
             &cancel,
             &mut |_| cancel.store(true, Ordering::Relaxed),
         )
@@ -229,7 +302,14 @@ mod hash_tests {
     #[test]
     fn a_read_error_is_returned() {
         let cancel = AtomicBool::new(false);
-        let err = hash_reader(Breaks(HASH_BUFFER + 5), 0, &cancel, &mut |_| {}).expect_err("fails");
+        let err = hash_reader(
+            Breaks(HASH_BUFFER + 5),
+            0,
+            HashAlgorithm::Sha256,
+            &cancel,
+            &mut |_| {},
+        )
+        .expect_err("fails");
         assert_eq!(err.to_string(), "disk gone");
     }
 }

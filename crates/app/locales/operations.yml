@@ -1714,6 +1714,204 @@ op.import:
   ru: "Импорт с телефона"
   fr: "Importer depuis le téléphone"
   ko: "휴대폰에서 가져오기"
+op.checksum:
+  en: Checksums
+  zh-TW: 校驗碼
+  zh-CN: 校验和
+  de: Prüfsummen
+  es: Sumas de comprobación
+  pt-BR: Somas de verificação
+  ja: チェックサム
+  ru: "Контрольные суммы"
+  fr: "Sommes de contrôle"
+  ko: "체크섬"
+checksum.copied_one:
+  en: The hash is on the clipboard
+  zh-TW: 雜湊已複製到剪貼簿
+  zh-CN: 哈希已复制到剪贴板
+  de: Der Hash ist in der Zwischenablage
+  es: El hash está en el portapapeles
+  pt-BR: O hash está na área de transferência
+  ja: ハッシュをクリップボードにコピーしました
+  ru: "Хеш скопирован в буфер обмена"
+  fr: "Le hachage est dans le presse-papiers"
+  ko: "해시를 클립보드에 복사했습니다"
+checksum.copied_many:
+  en: "%{count} hashes are on the clipboard"
+  zh-TW: "%{count} 個雜湊已複製到剪貼簿"
+  zh-CN: "%{count} 个哈希已复制到剪贴板"
+  de: "%{count} Hashes sind in der Zwischenablage"
+  es: "%{count} hashes están en el portapapeles"
+  pt-BR: "%{count} hashes estão na área de transferência"
+  ja: "%{count} 個のハッシュをクリップボードにコピーしました"
+  ru: "Хеши (%{count}) скопированы в буфер обмена"
+  fr: "%{count} hachages sont dans le presse-papiers"
+  ko: "해시 %{count}개를 클립보드에 복사했습니다"
+checksum.read_failed:
+  en: "%{count} files couldn't be read"
+  zh-TW: "%{count} 個檔案無法讀取"
+  zh-CN: "%{count} 个文件无法读取"
+  de: "%{count} Dateien konnten nicht gelesen werden"
+  es: "%{count} archivos no se pudieron leer"
+  pt-BR: "%{count} arquivos não puderam ser lidos"
+  ja: "%{count} 個のファイルを読み取れませんでした"
+  ru: "Не удалось прочитать файлов: %{count}"
+  fr: "%{count} fichiers n'ont pas pu être lus"
+  ko: "파일 %{count}개를 읽지 못했습니다"
+checksum.match:
+  en: All %{count} checksums match
+  zh-TW: "%{count} 個校驗碼全部相符"
+  zh-CN: "%{count} 个校验和全部匹配"
+  de: Alle %{count} Prüfsummen stimmen überein
+  es: Las %{count} sumas de comprobación coinciden
+  pt-BR: As %{count} somas de verificação coincidem
+  ja: "%{count} 個のチェックサムがすべて一致しました"
+  ru: "Все контрольные суммы (%{count}) совпадают"
+  fr: "Les %{count} sommes de contrôle correspondent"
+  ko: "체크섬 %{count}개가 모두 일치합니다"
+checksum.bad_one:
+  en: A checksum doesn't match; the details are below
+  zh-TW: 有校驗碼不符，詳情如下
+  zh-CN: 有校验和不匹配，详情如下
+  de: Eine Prüfsumme stimmt nicht; die Einzelheiten stehen unten
+  es: Una suma de comprobación no coincide; los detalles están abajo
+  pt-BR: Uma soma de verificação não coincide; os detalhes estão abaixo
+  ja: 一致しないチェックサムがあります。詳細は以下です
+  ru: "Одна контрольная сумма не совпадает; подробности ниже"
+  fr: "Une somme de contrôle ne correspond pas ; les détails sont ci-dessous"
+  ko: "일치하지 않는 체크섬이 있습니다. 자세한 내용은 아래에 있습니다"
+checksum.bad_many:
+  en: "%{count} checksums don't match or couldn't be checked; the details are below"
+  zh-TW: "%{count} 個校驗碼不符或無法檢查，詳情如下"
+  zh-CN: "%{count} 个校验和不匹配或无法检查，详情如下"
+  de: "%{count} Prüfsummen stimmen nicht oder konnten nicht geprüft werden; die Einzelheiten stehen unten"
+  es: "%{count} sumas no coinciden o no se pudieron comprobar; los detalles están abajo"
+  pt-BR: "%{count} somas não coincidem ou não puderam ser verificadas; os detalhes estão abaixo"
+  ja: "%{count} 個のチェックサムが一致しないか確認できませんでした。詳細は以下です"
+  ru: "Контрольные суммы (%{count}) не совпадают или их не удалось проверить; подробности ниже"
+  fr: "%{count} sommes de contrôle ne correspondent pas ou n'ont pas pu être vérifiées ; les détails sont ci-dessous"
+  ko: "체크섬 %{count}개가 일치하지 않거나 확인할 수 없습니다. 자세한 내용은 아래에 있습니다"
+checksum.cancelled:
+  en: Checksums cancelled
+  zh-TW: 已取消校驗
+  zh-CN: 已取消校验和
+  de: Prüfsummen abgebrochen
+  es: Sumas de comprobación canceladas
+  pt-BR: Somas de verificação canceladas
+  ja: チェックサムを中止しました
+  ru: "Проверка контрольных сумм отменена"
+  fr: "Sommes de contrôle annulées"
+  ko: "체크섬 작업을 취소했습니다"
+checksum.no_files:
+  en: Select files to take checksums of
+  zh-TW: 請選取要計算校驗碼的檔案
+  zh-CN: 请选择要计算校验和的文件
+  de: Wählen Sie Dateien, deren Prüfsummen berechnet werden sollen
+  es: Seleccione los archivos de los que tomar sumas de comprobación
+  pt-BR: Selecione os arquivos para calcular as somas de verificação
+  ja: チェックサムを計算するファイルを選択してください
+  ru: "Выберите файлы, для которых нужны контрольные суммы"
+  fr: "Sélectionnez les fichiers dont calculer les sommes de contrôle"
+  ko: "체크섬을 계산할 파일을 선택하세요"
+checksum.no_list:
+  en: "No checksum list on the clipboard: copy one, or select a .sha256, .sha1 or .md5 file"
+  zh-TW: "剪貼簿上沒有校驗碼清單：請先複製，或選取 .sha256、.sha1 或 .md5 檔案"
+  zh-CN: "剪贴板中没有校验和列表：请先复制，或选择 .sha256、.sha1 或 .md5 文件"
+  de: "Keine Prüfsummenliste in der Zwischenablage: eine kopieren oder eine .sha256-, .sha1- oder .md5-Datei auswählen"
+  es: "No hay ninguna lista de sumas en el portapapeles: cópiela o seleccione un archivo .sha256, .sha1 o .md5"
+  pt-BR: "Não há uma lista de somas na área de transferência: copie uma ou selecione um arquivo .sha256, .sha1 ou .md5"
+  ja: "クリップボードにチェックサム一覧がありません。コピーするか、.sha256、.sha1、.md5 ファイルを選択してください"
+  ru: "В буфере обмена нет списка контрольных сумм: скопируйте его или выберите файл .sha256, .sha1 или .md5"
+  fr: "Aucune liste de sommes de contrôle dans le presse-papiers : copiez-en une ou sélectionnez un fichier .sha256, .sha1 ou .md5"
+  ko: "클립보드에 체크섬 목록이 없습니다. 복사하거나 .sha256, .sha1, .md5 파일을 선택하세요"
+checksum.no_lines:
+  en: No checksums found in the list
+  zh-TW: 清單中找不到校驗碼
+  zh-CN: 列表中找不到校验和
+  de: In der Liste wurden keine Prüfsummen gefunden
+  es: No se encontraron sumas de comprobación en la lista
+  pt-BR: Nenhuma soma de verificação encontrada na lista
+  ja: 一覧にチェックサムが見つかりません
+  ru: "В списке нет контрольных сумм"
+  fr: "Aucune somme de contrôle trouvée dans la liste"
+  ko: "목록에서 체크섬을 찾지 못했습니다"
+checksum.list_unreadable:
+  en: "Couldn't read %{name}: %{error}"
+  zh-TW: "無法讀取 %{name}：%{error}"
+  zh-CN: "无法读取 %{name}：%{error}"
+  de: "%{name} konnte nicht gelesen werden: %{error}"
+  es: "No se pudo leer %{name}: %{error}"
+  pt-BR: "Não foi possível ler %{name}: %{error}"
+  ja: "%{name} を読み取れませんでした: %{error}"
+  ru: "Не удалось прочитать %{name}: %{error}"
+  fr: "Impossible de lire %{name} : %{error}"
+  ko: "%{name}을(를) 읽을 수 없습니다: %{error}"
+checksum.real_files:
+  en: Checksums need files on this PC, not inside an archive
+  zh-TW: 校驗碼需要本機上的檔案，不能是壓縮檔內的項目
+  zh-CN: 校验和需要本机上的文件，不能是压缩包内的项目
+  de: Prüfsummen brauchen Dateien auf diesem PC, keine in einem Archiv
+  es: Las sumas de comprobación necesitan archivos de este PC, no de dentro de un archivo comprimido
+  pt-BR: As somas de verificação precisam de arquivos neste PC, não dentro de um arquivo compactado
+  ja: チェックサムにはこの PC 上のファイルが必要です。アーカイブ内の項目は使えません
+  ru: "Для контрольных сумм нужны файлы на этом ПК, а не внутри архива"
+  fr: "Les sommes de contrôle nécessitent des fichiers de ce PC, pas d'une archive"
+  ko: "체크섬은 압축 파일 내부가 아닌 이 PC의 파일에 사용할 수 있습니다"
+checksum.missing:
+  en: "“%{name}” isn't in the folder"
+  zh-TW: "資料夾中沒有「%{name}」"
+  zh-CN: "文件夹中没有“%{name}”"
+  de: "„%{name}“ ist nicht im Ordner"
+  es: "“%{name}” no está en la carpeta"
+  pt-BR: "“%{name}” não está na pasta"
+  ja: "「%{name}」がフォルダーにありません"
+  ru: "«%{name}» нет в папке"
+  fr: "« %{name} » n'est pas dans le dossier"
+  ko: "폴더에 “%{name}”이(가) 없습니다"
+checksum.mismatch:
+  en: "“%{name}”: expected %{expected}, got %{got}"
+  zh-TW: "「%{name}」：預期 %{expected}，實際 %{got}"
+  zh-CN: "“%{name}”：预期 %{expected}，实际 %{got}"
+  de: "„%{name}“: erwartet %{expected}, erhalten %{got}"
+  es: "“%{name}”: se esperaba %{expected}, se obtuvo %{got}"
+  pt-BR: "“%{name}”: esperado %{expected}, obtido %{got}"
+  ja: "「%{name}」: 期待 %{expected}、実際 %{got}"
+  ru: "«%{name}»: ожидалось %{expected}, получено %{got}"
+  fr: "« %{name} » : attendu %{expected}, obtenu %{got}"
+  ko: "“%{name}”: 예상 %{expected}, 실제 %{got}"
+checksum.unreadable:
+  en: "“%{name}”: %{error}"
+  zh-TW: "「%{name}」：%{error}"
+  zh-CN: "“%{name}”：%{error}"
+  de: "„%{name}“: %{error}"
+  es: "“%{name}”: %{error}"
+  pt-BR: "“%{name}”: %{error}"
+  ja: "「%{name}」: %{error}"
+  ru: "«%{name}»: %{error}"
+  fr: "« %{name} » : %{error}"
+  ko: "“%{name}”: %{error}"
+checksum.outside:
+  en: "“%{name}” is outside “%{base}”"
+  zh-TW: "「%{name}」在「%{base}」之外"
+  zh-CN: "“%{name}”在“%{base}”之外"
+  de: "„%{name}“ liegt außerhalb von „%{base}“"
+  es: "“%{name}” está fuera de “%{base}”"
+  pt-BR: "“%{name}” está fora de “%{base}”"
+  ja: "「%{name}」は「%{base}」の外にあります"
+  ru: "«%{name}» находится вне «%{base}»"
+  fr: "« %{name} » est en dehors de « %{base} »"
+  ko: "“%{name}”이(가) “%{base}” 밖에 있습니다"
+checksum.is_folder:
+  en: "“%{name}” is a folder"
+  zh-TW: "「%{name}」是資料夾"
+  zh-CN: "“%{name}”是文件夹"
+  de: "„%{name}“ ist ein Ordner"
+  es: "“%{name}” es una carpeta"
+  pt-BR: "“%{name}” é uma pasta"
+  ja: "「%{name}」はフォルダーです"
+  ru: "«%{name}» — папка"
+  fr: "« %{name} » est un dossier"
+  ko: "“%{name}”은(는) 폴더입니다"
 phone.import_where:
   en: "Open a folder on a phone to import its photos and videos"
   zh-TW: "請先開啟手機上的資料夾，再匯入其中的相片與影片"

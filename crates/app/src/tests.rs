@@ -34,6 +34,7 @@ mod archive_password;
 mod arrange;
 mod blank_disc;
 mod check_over_thumbnail;
+mod checksums;
 mod click_parity;
 mod column_view;
 mod compress;

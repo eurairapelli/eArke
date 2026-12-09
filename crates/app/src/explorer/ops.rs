@@ -20,10 +20,12 @@ use gpui::{
 
 use super::dnd::Writable;
 use super::{AppEvent, Explorer, ImportPhotos, spawn_thread};
+use crate::checksums::ChecksumAction;
 use crate::finish_first::deliver;
 use crate::shell::WindowRef;
 use crate::shell::{
-    ClipboardFiles, FileOp, Landing, OpOutcome, OpProgress, Placed, SettledOp, ShellError, Undo,
+    ClipboardFiles, FailureList, FileOp, Landing, OpOutcome, OpProgress, Placed, SettledOp,
+    ShellError, Undo,
 };
 use crate::text_input::{InputEvent, TextInput};
 
@@ -3173,6 +3175,198 @@ impl Explorer {
         if failed && opened {
             self.open_ops(cx);
         }
+    }
+
+    // ───────────────────────── Checksums ─────────────────────────
+
+    /// Most a checksum file may hold; a longer one is refused rather than read into memory.
+    const CHECKSUM_LIST_MAX: u64 = 16 * 1024 * 1024;
+
+    /// Copies the selection's hashes, or checks a list against them.
+    pub(super) fn checksums(&mut self, action: ChecksumAction, cx: &mut Context<Self>) {
+        if self.archive.is_some() {
+            self.notice.text = Some(t!("checksum.real_files").into_owned());
+            cx.notify();
+            return;
+        }
+        let Some(base) = self.current_path().map(Path::to_path_buf) else {
+            return;
+        };
+        let view = self.view();
+        let selected: Vec<PathBuf> = self
+            .selected_targets()
+            .into_iter()
+            .filter(|(_, name)| {
+                view.as_ref().is_some_and(|entries| {
+                    entries
+                        .iter()
+                        .find(|entry| entry.name == *name)
+                        .is_some_and(|entry| !entry.is_dir_like())
+                })
+            })
+            .map(|(path, _)| path)
+            .collect();
+        if action == ChecksumAction::Verify {
+            self.verify_checksums(base, selected, cx);
+            return;
+        }
+        let Some(algorithm) = action.algorithm() else {
+            return;
+        };
+        if selected.is_empty() {
+            self.notice.text = Some(t!("checksum.no_files").into_owned());
+            cx.notify();
+            return;
+        }
+        let fs = Arc::clone(&self.services.fs);
+        let shell = Arc::clone(&self.services.shell);
+        let tx = self.events_tx.clone();
+        self.running.start();
+        let (job, progress) = self.track_op("op.checksum", None, true, cx);
+        spawn_thread("checksums", move || {
+            let hashed = crate::checksums::hash_paths(fs.as_ref(), &selected, algorithm, &progress);
+            let result = if hashed.cancelled {
+                Ok(crate::checksums::Outcome::Cancelled)
+            } else {
+                let (text, files, failed) = crate::checksums::copied_text(&hashed.hashes);
+                shell
+                    .set_clipboard_text(&text)
+                    .map(|()| crate::checksums::Outcome::Copied { files, failed })
+                    .map_err(|error| error.to_string())
+            };
+            let _ = tx.send(AppEvent::ChecksumsDone { job, result });
+        });
+    }
+
+    /// Checks the selected list file (or the clipboard's list) against the files it names. A
+    /// selected `.sha256`, `.sha1` or `.md5` file is read; otherwise the clipboard is, and names
+    /// are looked for in the folder shown.
+    fn verify_checksums(&mut self, base: PathBuf, selected: Vec<PathBuf>, cx: &mut Context<Self>) {
+        let list_file = selected.into_iter().find(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .and_then(crate::checksums::algorithm_for_name)
+                .is_some()
+        });
+        let (base, algorithm) = match &list_file {
+            Some(file) => (
+                file.parent().map_or(base, Path::to_path_buf),
+                file.file_name()
+                    .and_then(|name| name.to_str())
+                    .and_then(crate::checksums::algorithm_for_name),
+            ),
+            None => (base, None),
+        };
+        let fs = Arc::clone(&self.services.fs);
+        let shell = Arc::clone(&self.services.shell);
+        let tx = self.events_tx.clone();
+        self.running.start();
+        let (job, progress) = self.track_op("op.checksum", None, true, cx);
+        spawn_thread("checksums-verify", move || {
+            let result = (|| {
+                let text = match &list_file {
+                    Some(file) => {
+                        let bytes = fs.read(file, Self::CHECKSUM_LIST_MAX).map_err(|error| {
+                            t!(
+                                "checksum.list_unreadable",
+                                name = file.display().to_string(),
+                                error = error.to_string()
+                            )
+                            .into_owned()
+                        })?;
+                        String::from_utf8_lossy(&bytes).into_owned()
+                    }
+                    None => match shell.clipboard_data() {
+                        Ok(Some(crate::shell::ClipboardData::Text(text))) => text,
+                        Ok(_) => return Err(t!("checksum.no_list").into_owned()),
+                        Err(error) => return Err(error.to_string()),
+                    },
+                };
+                let lines = crate::checksums::parse_list(&text);
+                let Some(first) = lines.first() else {
+                    return Err(t!("checksum.no_lines").into_owned());
+                };
+                let algorithm = algorithm
+                    .or_else(|| crate::checksums::algorithm_of_hash(&first.hash))
+                    .unwrap_or(crate::properties::hash::HashAlgorithm::Sha256);
+                let report =
+                    crate::checksums::verify(fs.as_ref(), &base, &lines, algorithm, &progress);
+                Ok(crate::checksums::Outcome::Verified(report))
+            })();
+            let _ = tx.send(AppEvent::ChecksumsDone { job, result });
+        });
+        let _ = cx;
+    }
+
+    pub(super) fn checksums_done(
+        &mut self,
+        job: Option<u64>,
+        result: Result<crate::checksums::Outcome, String>,
+        cx: &mut Context<Self>,
+    ) {
+        self.running.finish();
+        if let Some(id) = job {
+            let done: Result<OpOutcome, ShellError> = Ok(OpOutcome::Done);
+            crate::op_center::OpCenter::finish(cx, id, "op.checksum", &done);
+        }
+        self.error = None;
+        self.error_failures = None;
+        self.error_action = None;
+        match result {
+            Ok(crate::checksums::Outcome::Copied { files, failed }) => {
+                let mut text = match files {
+                    1 => t!("checksum.copied_one").into_owned(),
+                    count => t!(
+                        "checksum.copied_many",
+                        count = arke_core::format::format_count(count)
+                    )
+                    .into_owned(),
+                };
+                if failed > 0 {
+                    text.push(' ');
+                    text.push_str(&t!(
+                        "checksum.read_failed",
+                        count = arke_core::format::format_count(failed)
+                    ));
+                }
+                self.notice.text = Some(text);
+            }
+            Ok(crate::checksums::Outcome::Verified(report)) => {
+                if report.problems.is_empty() {
+                    self.notice.text = Some(
+                        t!(
+                            "checksum.match",
+                            count = arke_core::format::format_count(report.checked)
+                        )
+                        .into_owned(),
+                    );
+                } else {
+                    let text = if report.problems.len() == 1 {
+                        t!("checksum.bad_one").into_owned()
+                    } else {
+                        t!(
+                            "checksum.bad_many",
+                            count = arke_core::format::format_count(report.problems.len()),
+                            total = arke_core::format::format_count(report.checked)
+                        )
+                        .into_owned()
+                    };
+                    self.error_failures = Some((
+                        text.clone(),
+                        FailureList {
+                            lines: report.problems.into(),
+                            open: false,
+                        },
+                    ));
+                    self.error = Some(text);
+                }
+            }
+            Ok(crate::checksums::Outcome::Cancelled) => {
+                self.notice.text = Some(t!("checksum.cancelled").into_owned());
+            }
+            Err(error) => self.error = Some(error),
+        }
+        cx.notify();
     }
 
     // ───────────────────────── Phone import ─────────────────────────

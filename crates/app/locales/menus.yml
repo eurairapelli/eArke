@@ -205,6 +205,61 @@ menu.import_photos:
   ru: "Импортировать фото и видео"
   fr: "Importer des photos et vidéos"
   ko: "사진 및 동영상 가져오기"
+menu.checksums:
+  en: Checksums
+  zh-TW: 校驗碼
+  zh-CN: 校验和
+  de: Prüfsummen
+  es: Sumas de comprobación
+  pt-BR: Somas de verificação
+  ja: チェックサム
+  ru: "Контрольные суммы"
+  fr: "Sommes de contrôle"
+  ko: "체크섬"
+menu.checksum_sha256:
+  en: Copy SHA-256
+  zh-TW: 複製 SHA-256
+  zh-CN: 复制 SHA-256
+  de: SHA-256 kopieren
+  es: Copiar SHA-256
+  pt-BR: Copiar SHA-256
+  ja: SHA-256 をコピー
+  ru: "Копировать SHA-256"
+  fr: "Copier SHA-256"
+  ko: "SHA-256 복사"
+menu.checksum_sha1:
+  en: Copy SHA-1
+  zh-TW: 複製 SHA-1
+  zh-CN: 复制 SHA-1
+  de: SHA-1 kopieren
+  es: Copiar SHA-1
+  pt-BR: Copiar SHA-1
+  ja: SHA-1 をコピー
+  ru: "Копировать SHA-1"
+  fr: "Copier SHA-1"
+  ko: "SHA-1 복사"
+menu.checksum_md5:
+  en: Copy MD5
+  zh-TW: 複製 MD5
+  zh-CN: 复制 MD5
+  de: MD5 kopieren
+  es: Copiar MD5
+  pt-BR: Copiar MD5
+  ja: MD5 をコピー
+  ru: "Копировать MD5"
+  fr: "Copier MD5"
+  ko: "MD5 복사"
+menu.checksum_verify:
+  en: Verify checksums…
+  zh-TW: 驗證校驗碼…
+  zh-CN: 验证校验和…
+  de: Prüfsummen prüfen…
+  es: Verificar sumas de comprobación…
+  pt-BR: Verificar somas de verificação…
+  ja: チェックサムを検証…
+  ru: "Проверить контрольные суммы…"
+  fr: "Vérifier les sommes de contrôle…"
+  ko: "체크섬 확인…"
 openwith.title:
   en: Open with
   zh-TW: 「以…開啟」的程式

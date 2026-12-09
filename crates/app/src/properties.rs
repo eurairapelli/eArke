@@ -38,7 +38,7 @@ mod cards;
 mod commands;
 mod count;
 mod facts;
-mod hash;
+pub(crate) mod hash;
 mod read;
 mod view;
 mod window;

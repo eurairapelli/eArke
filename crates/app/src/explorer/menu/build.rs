@@ -4,6 +4,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
+use crate::checksums::ChecksumAction;
 use arke_core::archive::{archive_kind, folder_name_for};
 use gpui::{Context, MouseDownEvent, Pixels, Point, Window, point};
 use rust_i18n::t;
@@ -574,6 +575,49 @@ impl Explorer {
         }
     }
 
+    /// "Checksums": copy SHA-256, SHA-1 or MD5 for the files, or check a list.
+    fn checksum_submenu() -> MenuEntry {
+        use MenuCommand as C;
+        let mut children = vec![
+            item(
+                lab("checksum_sha256", t!("menu.checksum_sha256")),
+                None,
+                C::Checksums(ChecksumAction::CopySha256),
+            ),
+            item(
+                lab("checksum_sha1", t!("menu.checksum_sha1")),
+                None,
+                C::Checksums(ChecksumAction::CopySha1),
+            ),
+            item(
+                lab("checksum_md5", t!("menu.checksum_md5")),
+                None,
+                C::Checksums(ChecksumAction::CopyMd5),
+            ),
+            MenuEntry::Separator,
+            item(
+                lab("checksum_verify", t!("menu.checksum_verify")),
+                None,
+                C::Checksums(ChecksumAction::Verify),
+            ),
+        ];
+        decorate(&mut children);
+        let label = t!("menu.checksums");
+        let access = own_access("checksums", &label, None);
+        MenuEntry::Submenu {
+            label: label.into(),
+            access,
+            enabled: true,
+            icon: None,
+            glyph: Some(Icon::FtText),
+            children,
+            shell: false,
+            lazy: None,
+            key: Some("checksums"),
+            pin: None,
+        }
+    }
+
     /// Background menu "Sort by": the Sort button's choices (#179), so Icons and Columns, which
     /// have no headers, can be sorted from here too.
     fn sort_submenu(&self) -> MenuEntry {
@@ -978,6 +1022,9 @@ impl Explorer {
                 None,
                 C::CopyRelativePath,
             ));
+        }
+        if targets.iter().all(|(_, is_dir)| !*is_dir) {
+            entries.push(Self::checksum_submenu());
         }
         // A folder's "New folder…" is a button here too, a click away (#190); the keyboard has it
         // in "New".
