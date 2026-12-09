@@ -73,6 +73,8 @@ pub(crate) use super::windows::{
 // Requests other programs send to one of Arke's windows (Windows: `WM_COPYDATA`), answered with
 // the handler's bytes, and Arke's windows front to back (their HWNDs)
 #[cfg(not(windows))]
+pub(crate) use super::unported::sys::file_identity;
+#[cfg(not(windows))]
 pub(crate) use super::unported::sys::send_window_message;
 #[cfg(not(windows))]
 pub(crate) use super::unported::sys::serve_window_requests;
@@ -82,6 +84,8 @@ pub(crate) use super::unported::sys::windows_front_to_back;
 pub(crate) use super::unported::sys::{bring_to_front, move_window, restore_window};
 #[cfg(not(windows))]
 pub(crate) use super::unported::sys::{local_date, pictures_folder};
+#[cfg(windows)]
+pub(crate) use super::windows::file_identity;
 #[cfg(windows)]
 pub(crate) use super::windows::send_window_message;
 #[cfg(windows)]

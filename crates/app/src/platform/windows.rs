@@ -14,9 +14,10 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use arke_core::wide;
-use windows::Win32::Foundation::{FILETIME, HINSTANCE, HWND, LPARAM, SYSTEMTIME, WPARAM};
+use windows::Win32::Foundation::{FILETIME, HANDLE, HINSTANCE, HWND, LPARAM, SYSTEMTIME, WPARAM};
 use windows::Win32::Storage::FileSystem::{
-    GetDiskFreeSpaceExW, GetDriveTypeW, GetVolumeInformationW,
+    BY_HANDLE_FILE_INFORMATION, GetDiskFreeSpaceExW, GetDriveTypeW, GetFileInformationByHandle,
+    GetLogicalDrives, GetVolumeInformationW,
 };
 use windows::Win32::System::Com::{
     COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoTaskMemFree, CoUninitialize,
@@ -2368,6 +2369,22 @@ pub(crate) fn local_date(time: SystemTime) -> Option<(i32, u32, u32)> {
         i32::from(local.wYear),
         u32::from(local.wMonth),
         u32::from(local.wDay),
+    ))
+}
+
+/// The volume and file index of `path` on this PC: two hardlinks of one file share both. `None`
+/// for folders, links that can't be opened, or anything without a file handle to ask.
+pub(crate) fn file_identity(path: &Path) -> Option<(u32, u64)> {
+    use std::os::windows::io::AsRawHandle as _;
+    let file = std::fs::File::open(path).ok()?;
+    let mut info = BY_HANDLE_FILE_INFORMATION::default();
+    // SAFETY: the handle stays open for the call; the out structure is valid for one write.
+    unsafe {
+        GetFileInformationByHandle(HANDLE(file.as_raw_handle().cast()), &raw mut info).ok()?;
+    };
+    Some((
+        info.dwVolumeSerialNumber,
+        (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow),
     ))
 }
 

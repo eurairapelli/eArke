@@ -187,6 +187,7 @@ impl Explorer {
             self.render_context_menu(cx),
             self.preview
                 .update(cx, |p, cx| p.render_quick_look(window, cx)),
+            self.render_duplicates(window, cx),
             self.render_confirm(window, cx),
             self.render_conflicts(window, cx),
         ]
@@ -372,6 +373,7 @@ impl Explorer {
             .on_action(cx.listener(Self::go_up))
             .on_action(cx.listener(Self::refresh))
             .on_action(cx.listener(Self::import_photos))
+            .on_action(cx.listener(Self::find_duplicates))
             .on_action(cx.listener(Self::focus_path_bar))
             .on_action(cx.listener(Self::focus_filter))
             .on_action(cx.listener(Self::focus_search))

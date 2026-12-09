@@ -86,6 +86,9 @@ used. Feedback in [issues](https://github.com/Koimsurai/Arke/issues) is welcome.
 - Checksums from the context menu: copy SHA-256, SHA-1 or MD5 for the selection (just the hash for
   one file, `hash  name` lines for several), and check a list from a `.sha256`, `.sha1` or `.md5`
   file or the clipboard; mismatches are listed one by one.
+- Find duplicate files in the folder shown (subfolders too): same name and size first, then
+  SHA-256. The dialog groups them, lets you keep one per group, and deletes the rest to the
+  Recycle Bin. Hardlinks are left out, since deleting one frees no space.
 
 ## Places
 

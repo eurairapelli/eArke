@@ -262,6 +262,11 @@ pub(crate) fn pictures_folder() -> Option<PathBuf> {
     std::env::var_os("HOME").map(|home| PathBuf::from(home).join("Pictures"))
 }
 
+/// A file's identity for hardlink detection: none here (no stable file index to ask for).
+pub(crate) const fn file_identity(_: &Path) -> Option<(u32, u64)> {
+    None
+}
+
 /// `time`'s civil date: UTC here, as there is no local time zone to ask.
 pub(crate) fn local_date(time: SystemTime) -> Option<(i32, u32, u32)> {
     let secs = i64::try_from(time.duration_since(UNIX_EPOCH).ok()?.as_secs()).ok()?;

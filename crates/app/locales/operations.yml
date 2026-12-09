@@ -1725,6 +1725,149 @@ op.checksum:
   ru: "Контрольные суммы"
   fr: "Sommes de contrôle"
   ko: "체크섬"
+op.find_duplicates:
+  en: Find duplicates
+  zh-TW: 尋找重複項目
+  zh-CN: 查找重复项
+  de: Duplikate suchen
+  es: Buscar duplicados
+  pt-BR: Localizar duplicados
+  ja: 重複を検索
+  ru: "Поиск дубликатов"
+  fr: "Rechercher les doublons"
+  ko: "중복 찾기"
+duplicates.title:
+  en: Duplicate files
+  zh-TW: 重複檔案
+  zh-CN: 重复文件
+  de: Doppelte Dateien
+  es: Archivos duplicados
+  pt-BR: Arquivos duplicados
+  ja: 重複ファイル
+  ru: "Дубликаты файлов"
+  fr: "Fichiers en double"
+  ko: "중복 파일"
+duplicates.scanning:
+  en: "Scanning… %{count} files so far"
+  zh-TW: "正在掃描… 已檢查 %{count} 個檔案"
+  zh-CN: "正在扫描… 已检查 %{count} 个文件"
+  de: "Wird durchsucht… bisher %{count} Dateien"
+  es: "Analizando… %{count} archivos hasta ahora"
+  pt-BR: "Analisando… %{count} arquivos até agora"
+  ja: "スキャン中… これまでに %{count} 個のファイル"
+  ru: "Сканирование… проверено файлов: %{count}"
+  fr: "Analyse… %{count} fichiers jusqu'ici"
+  ko: "검사 중… 지금까지 파일 %{count}개"
+duplicates.cancelled:
+  en: The scan was stopped
+  zh-TW: 掃描已停止
+  zh-CN: 扫描已停止
+  de: Die Suche wurde angehalten
+  es: Se detuvo el análisis
+  pt-BR: A análise foi interrompida
+  ja: スキャンを停止しました
+  ru: "Поиск остановлен"
+  fr: "L'analyse a été arrêtée"
+  ko: "검사를 중지했습니다"
+duplicates.none:
+  en: No duplicate files found
+  zh-TW: 找不到重複檔案
+  zh-CN: 没有找到重复文件
+  de: Keine doppelten Dateien gefunden
+  es: No se encontraron archivos duplicados
+  pt-BR: Nenhum arquivo duplicado encontrado
+  ja: 重複ファイルは見つかりませんでした
+  ru: "Дубликаты файлов не найдены"
+  fr: "Aucun fichier en double trouvé"
+  ko: "중복 파일을 찾지 못했습니다"
+duplicates.summary:
+  en: "%{groups} groups, %{copies} extra copies, %{size} wasted"
+  zh-TW: "%{groups} 組、%{copies} 個多餘副本，浪費 %{size}"
+  zh-CN: "%{groups} 组、%{copies} 个多余副本，浪费 %{size}"
+  de: "%{groups} Gruppen, %{copies} zusätzliche Kopien, %{size} verschwendet"
+  es: "%{groups} grupos, %{copies} copias de más, %{size} desperdiciados"
+  pt-BR: "%{groups} grupos, %{copies} cópias extras, %{size} desperdiçados"
+  ja: "%{groups} 組、余分なコピー %{copies} 個、%{size} の無駄"
+  ru: "Групп: %{groups}, лишних копий: %{copies}, зря занято: %{size}"
+  fr: "%{groups} groupes, %{copies} copies en trop, %{size} gaspillés"
+  ko: "%{groups}개 그룹, 여분 복사본 %{copies}개, %{size} 낭비"
+duplicates.group:
+  en: "%{count} copies · %{size}"
+  zh-TW: "%{count} 個副本 · %{size}"
+  zh-CN: "%{count} 个副本 · %{size}"
+  de: "%{count} Kopien · %{size}"
+  es: "%{count} copias · %{size}"
+  pt-BR: "%{count} cópias · %{size}"
+  ja: "%{count} 個のコピー · %{size}"
+  ru: "Копий: %{count} · %{size}"
+  fr: "%{count} copies · %{size}"
+  ko: "복사본 %{count}개 · %{size}"
+duplicates.more:
+  en: "%{count} more groups are not shown"
+  zh-TW: "另有 %{count} 組未顯示"
+  zh-CN: "另有 %{count} 组未显示"
+  de: "%{count} weitere Gruppen werden nicht angezeigt"
+  es: "No se muestran %{count} grupos más"
+  pt-BR: "%{count} grupos a mais não são mostrados"
+  ja: "残り %{count} 組は表示されていません"
+  ru: "Еще групп не показано: %{count}"
+  fr: "%{count} autres groupes ne sont pas affichés"
+  ko: "%{count}개 그룹은 표시되지 않습니다"
+duplicates.delete:
+  en: Delete %{count} copies
+  zh-TW: 刪除 %{count} 個副本
+  zh-CN: 删除 %{count} 个副本
+  de: "%{count} Kopien löschen"
+  es: "Eliminar %{count} copias"
+  pt-BR: "Excluir %{count} cópias"
+  ja: "%{count} 個のコピーを削除"
+  ru: "Удалить копии: %{count}"
+  fr: "Supprimer %{count} copies"
+  ko: "복사본 %{count}개 삭제"
+duplicates.keep:
+  en: Keep
+  zh-TW: 保留
+  zh-CN: 保留
+  de: Behalten
+  es: Conservar
+  pt-BR: Manter
+  ja: 残す
+  ru: "Оставить"
+  fr: "Conserver"
+  ko: "유지"
+duplicates.kept:
+  en: Kept
+  zh-TW: 已保留
+  zh-CN: 已保留
+  de: Behalten
+  es: Conservado
+  pt-BR: Mantido
+  ja: 残しています
+  ru: "Оставлено"
+  fr: "Conservé"
+  ko: "유지됨"
+duplicates.close:
+  en: Close
+  zh-TW: 關閉
+  zh-CN: 关闭
+  de: Schließen
+  es: Cerrar
+  pt-BR: Fechar
+  ja: 閉じる
+  ru: "Закрыть"
+  fr: "Fermer"
+  ko: "닫기"
+duplicates.real_files:
+  en: Duplicates can be found among files on this PC, not inside an archive
+  zh-TW: 重複檔案只能在實際檔案中尋找，不能在壓縮檔內
+  zh-CN: 重复文件只能在真实文件中查找，不能在压缩包内
+  de: Duplikate lassen sich nur unter Dateien auf diesem PC finden, nicht in einem Archiv
+  es: Los duplicados se buscan entre archivos de este PC, no dentro de un archivo comprimido
+  pt-BR: Duplicados podem ser encontrados entre arquivos neste PC, não dentro de um arquivo compactado
+  ja: 重複ファイルはこの PC 上のファイルから探せます。アーカイブ内は対象外です
+  ru: "Дубликаты ищутся среди файлов на этом ПК, а не внутри архива"
+  fr: "Les doublons se cherchent parmi les fichiers de ce PC, pas dans une archive"
+  ko: "중복 파일은 압축 파일 내부가 아닌 이 PC의 파일에서 찾을 수 있습니다"
 checksum.copied_one:
   en: The hash is on the clipboard
   zh-TW: 雜湊已複製到剪貼簿

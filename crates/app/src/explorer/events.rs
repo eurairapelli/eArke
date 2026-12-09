@@ -131,6 +131,7 @@ impl Explorer {
             } => self.archive_edited(file, folder, rename, result, cx),
             AppEvent::PhoneImportDone { job, result } => self.phone_import_done(job, result, cx),
             AppEvent::ChecksumsDone { job, result } => self.checksums_done(job, result, cx),
+            AppEvent::DuplicatesFound { job, result } => self.duplicates_done(job, result, cx),
             AppEvent::ClipboardSet {
                 result,
                 cut,

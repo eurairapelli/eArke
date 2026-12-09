@@ -72,6 +72,7 @@ mod cloud_places;
 mod commands;
 mod crashlog;
 mod custom_commands;
+mod duplicates;
 mod explorer;
 mod external;
 mod finish_first;

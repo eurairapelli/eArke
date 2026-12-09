@@ -37,6 +37,7 @@ mod conflicts;
 mod details;
 mod dimensions;
 mod dnd;
+mod duplicates;
 // The shared drop policy: every place that takes drops asks it (through `dnd.rs`).
 pub(crate) mod drop_policy;
 pub(crate) mod elevate;
@@ -191,6 +192,8 @@ actions!(
         /// Copies the photos and videos of a phone's folder into Pictures\Phone (no key by
         /// default).
         ImportPhotos,
+        /// Finds files with the same name, size and content in the folder shown.
+        FindDuplicates,
         FocusPathBar,
         FocusFilter,
         FocusSearch,
@@ -458,6 +461,11 @@ pub(crate) enum AppEvent {
     ChecksumsDone {
         job: Option<u64>,
         result: Result<crate::checksums::Outcome, String>,
+    },
+    /// A duplicate scan finished.
+    DuplicatesFound {
+        job: Option<u64>,
+        result: Result<crate::duplicates::Scan, String>,
     },
     /// One subfolder's size finished (None if unreadable).
     FolderSize {
@@ -1077,6 +1085,8 @@ pub(crate) struct Explorer {
     pub(crate) renders: u64,
     /// The confirmation dialog, open or fading out (`confirm.rs` keeps it).
     pub(crate) confirm_dialog: confirm::ConfirmDialog,
+    /// "Find duplicate files…", while its dialog is open (scanning or showing groups).
+    pub(crate) dup_dialog: Option<duplicates::DialogState>,
     /// Items a recycle left because they are too big for the Recycle Bin, waiting to be asked
     /// about (the dialog needs a Window; asked during render, once no other dialog is open).
     pub(crate) too_big_ask: Option<(Vec<PathBuf>, ops::OpFollowUp)>,
@@ -1433,6 +1443,7 @@ impl Explorer {
             #[cfg(test)]
             renders: 0,
             confirm_dialog: confirm::ConfirmDialog::new(),
+            dup_dialog: None,
             too_big_ask: None,
             admin_ask: None,
             properties_ask: Vec::new(),

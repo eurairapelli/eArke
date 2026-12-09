@@ -19,7 +19,7 @@ use gpui::{
 };
 
 use super::dnd::Writable;
-use super::{AppEvent, Explorer, ImportPhotos, spawn_thread};
+use super::{AppEvent, Explorer, FindDuplicates, ImportPhotos, spawn_thread};
 use crate::checksums::ChecksumAction;
 use crate::finish_first::deliver;
 use crate::shell::WindowRef;
@@ -1869,7 +1869,7 @@ impl Explorer {
 
     /// Recycles or deletes `paths`; `reselect` is the selection's names and the cursor, for the
     /// list to select what takes their place.
-    fn delete_paths(
+    pub(super) fn delete_paths(
         &mut self,
         paths: Vec<PathBuf>,
         recycle: bool,
@@ -3175,6 +3175,94 @@ impl Explorer {
         if failed && opened {
             self.open_ops(cx);
         }
+    }
+
+    // ───────────────────────── Duplicate files ─────────────────────────
+
+    pub(super) fn find_duplicates(
+        &mut self,
+        _: &FindDuplicates,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.start_duplicate_scan(window, cx);
+    }
+
+    /// Scans the folder shown, folders and all, for files with the same name, size and content.
+    /// The dialog opens at once; the scan fills it in the background, with Cancel.
+    pub(crate) fn start_duplicate_scan(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.archive.is_some() {
+            self.notice.text = Some(t!("duplicates.real_files").into_owned());
+            cx.notify();
+            return;
+        }
+        if self.search.mode {
+            return;
+        }
+        let Some(root) = self.current_path().map(Path::to_path_buf) else {
+            return;
+        };
+        let fs = Arc::clone(&self.services.fs);
+        let tx = self.events_tx.clone();
+        self.running.start();
+        let (job, progress) = self.track_op("op.find_duplicates", None, true, cx);
+        let focus = cx.focus_handle();
+        self.dup_dialog = Some(super::duplicates::DialogState {
+            groups: Vec::new(),
+            keep: Vec::new(),
+            focus,
+            scanning: true,
+            scanned: 0,
+            hardlinks: 0,
+            cancelled: false,
+        });
+        if let Some(state) = self.dup_dialog.as_ref() {
+            window.focus(&state.focus, cx);
+        }
+        spawn_thread("duplicates", move || {
+            let result = crate::duplicates::scan(fs.as_ref(), &root, &progress);
+            let _ = tx.send(AppEvent::DuplicatesFound { job, result });
+        });
+    }
+
+    pub(super) fn duplicates_done(
+        &mut self,
+        job: Option<u64>,
+        result: Result<crate::duplicates::Scan, String>,
+        cx: &mut Context<Self>,
+    ) {
+        self.running.finish();
+        if let Some(id) = job {
+            let done: Result<OpOutcome, ShellError> = Ok(OpOutcome::Done);
+            crate::op_center::OpCenter::finish(cx, id, "op.find_duplicates", &done);
+        }
+        match result {
+            Ok(scan) => {
+                if let Some(state) = self.dup_dialog.as_mut() {
+                    state.scanning = false;
+                    state.scanned = scan.scanned;
+                    state.hardlinks = scan.hardlinks;
+                    state.cancelled = scan.cancelled;
+                    state.keep = vec![0; scan.groups.len()];
+                    state.groups = scan.groups;
+                }
+            }
+            Err(error) => {
+                self.dup_dialog = None;
+                self.error = Some(error);
+            }
+        }
+        cx.notify();
+    }
+
+    /// Deletes the copies picked out in the duplicates dialog (every one but the kept one).
+    pub(super) fn delete_duplicates(
+        &mut self,
+        paths: Vec<PathBuf>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.delete_paths(paths, true, None, window, cx);
     }
 
     // ───────────────────────── Checksums ─────────────────────────

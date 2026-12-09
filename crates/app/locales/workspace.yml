@@ -1619,6 +1619,17 @@ cmd.import_photos:
   ru: "Импортировать фото и видео с телефона"
   fr: "Importer des photos et vidéos depuis le téléphone"
   ko: "휴대폰에서 사진 및 동영상 가져오기"
+cmd.find_duplicates:
+  en: Find duplicate files
+  zh-TW: 尋找重複檔案
+  zh-CN: 查找重复文件
+  de: Doppelte Dateien suchen
+  es: Buscar archivos duplicados
+  pt-BR: Localizar arquivos duplicados
+  ja: 重複ファイルを検索
+  ru: "Найти дубликаты файлов"
+  fr: "Rechercher les fichiers en double"
+  ko: "중복 파일 찾기"
 cmd.toggle_search_mode:
   en: Switch search mode
   zh-TW: 切換搜尋模式

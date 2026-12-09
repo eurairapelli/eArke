@@ -176,6 +176,8 @@ pub(crate) enum MenuCommand {
     ImportPhotos,
     /// Checksums of the selection: SHA-256, SHA-1 or MD5 copied, or a list checked.
     Checksums(crate::checksums::ChecksumAction),
+    /// Find files with the same name, size and content in the folder shown.
+    FindDuplicates,
     /// Path bar: copy the address as plain text, without quotes.
     CopyAddress,
     /// Path bar: switch to typing a path.
@@ -314,6 +316,7 @@ const fn glyph_for(command: MenuCommand) -> Option<Icon> {
         C::OpenWith(_) | C::OpenWithType(_) | C::ChooseApp => Icon::OpenWith,
         C::ImportSettings => Icon::Settings,
         C::Checksums(_) => Icon::FtText,
+        C::FindDuplicates => Icon::Subfolders,
         C::SetBackground => Icon::Image,
         C::KeepOnDevice => Icon::Drive,
         C::OpenFileLocation | C::OpenHitLocation | C::GoToLinkTarget => Icon::Folder,

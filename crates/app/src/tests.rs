@@ -43,6 +43,7 @@ mod conflicts;
 mod dialog_keys;
 mod dividers;
 mod drag_threshold;
+mod duplicates;
 mod edit_layout;
 mod elevate;
 mod expanded_more_options;
