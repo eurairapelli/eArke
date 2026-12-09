@@ -343,12 +343,19 @@ fn by_room(compact: f32, standard: f32, comfortable: f32) -> Pixels {
 /// split tab and before its shared preview. About what Edge leaves around its page; the same
 /// when maximized or snapped, as in Edge.
 pub fn paper_gap() -> Pixels {
+    // Explorer's content fills the window, up to the sidebar and the toolbar.
+    if windows_style() {
+        return px(0.);
+    }
     by_room(2., 4., 8.)
 }
 
 /// The paper's corner radius. It shrinks with [`paper_gap`] so the paper's corner keeps close to
 /// the window's own (8 px) corner; a large radius in a thin gap looks loose.
 pub fn r_paper() -> Pixels {
+    if windows_style() {
+        return px(0.);
+    }
     by_room(6., 8., 12.)
 }
 
@@ -789,6 +796,48 @@ pub(crate) const GRAY: Palette = Palette {
     ..DARK
 };
 
+/// Windows 11 File Explorer's dark colors: #202020 around the content, #272727 in it, white text,
+/// thin #3a3a3a lines and the light blue accent links use in the dark theme.
+pub(crate) const WINDOWS_DARK: Palette = Palette {
+    ground: hex(0x202020),
+    surface: hex(0x272727),
+    overlay: hex(0x2c2c2c),
+    ink: hex(0xffffff),
+    signal: hex(0x4cc2ff),
+    on_signal: hex(0x000000),
+    a_muted: 0.82,
+    a_subtle: 0.64,
+    a_disabled: 0.40,
+    a_line: 0.12,
+    a_line_strong: 0.20,
+    a_wash: 0.06,
+    a_wash_strong: 0.10,
+    a_signal_wash: 0.12,
+    a_fill_disabled: 0.10,
+    ..DARK
+};
+
+/// Windows 11 File Explorer's light colors: #f3f3f3 around the content, white in it, #1a1a1a
+/// text, thin #e5e5e5 lines and the classic Windows blue.
+pub(crate) const WINDOWS_LIGHT: Palette = Palette {
+    ground: hex(0xf3f3f3),
+    surface: hex(0xffffff),
+    overlay: hex(0xffffff),
+    ink: hex(0x1a1a1a),
+    signal: hex(0x0067c0),
+    on_signal: hex(0xffffff),
+    a_muted: 0.80,
+    a_subtle: 0.62,
+    a_disabled: 0.36,
+    a_line: 0.09,
+    a_line_strong: 0.20,
+    a_wash: 0.04,
+    a_wash_strong: 0.08,
+    a_signal_wash: 0.10,
+    a_fill_disabled: 0.10,
+    ..LIGHT
+};
+
 /// What differs between the two dark shades besides the palette.
 struct DarkShade {
     /// Base of the translucent paper under Mica.
@@ -810,10 +859,18 @@ const GRAY_SHADE: DarkShade = DarkShade {
     frame_over_mica: 0.35,
     selection: 0.13,
 };
+const WINDOWS_SHADE: DarkShade = DarkShade {
+    mica_paper: 0x0027_2727,
+    // Explorer's title bar is the dark frame tinted by Mica, not the content color.
+    frame_over_mica: 0.55,
+    selection: 0.09,
+};
 
 static IS_DARK: AtomicBool = AtomicBool::new(false);
 /// The dark theme uses the gray shade ([`GRAY`]) instead of the near-black one ([`DARK`]).
 static DARK_GRAY: AtomicBool = AtomicBool::new(false);
+/// The Windows Explorer theme: its palettes, and the flat content area.
+static WINDOWS_STYLE: AtomicBool = AtomicBool::new(false);
 static MICA: AtomicBool = AtomicBool::new(false);
 /// The backdrop is Acrylic rather than Mica (only counts while [`MICA`] is on).
 static ACRYLIC: AtomicBool = AtomicBool::new(false);
@@ -1223,6 +1280,21 @@ pub fn mode_preview(dark: bool, gray: bool) -> ModePreview {
     }
 }
 
+/// Colors for the Windows Explorer theme's tile: its own light or dark palette, with the stored
+/// accent (Windows' own, usually).
+pub fn windows_preview(dark: bool) -> ModePreview {
+    let palette = if dark { &WINDOWS_DARK } else { &WINDOWS_LIGHT };
+    let slot = usize::from(dark);
+    let stored = |value: u32| (value != NO_ACCENT).then(|| hex(value));
+    ModePreview {
+        frame: palette.ground,
+        paper: palette.surface,
+        ink: alpha(palette.ink, palette.a_muted),
+        ink_faint: alpha(palette.ink, palette.a_disabled),
+        accent: stored(ACCENT[slot * 2].load(Ordering::Relaxed)).unwrap_or(palette.signal),
+    }
+}
+
 /// Frame color: same lightness as the original ground (text contrast unchanged), with the hue and a little chroma of `color`.
 fn tint_for(color: Rgba, palette: &Palette) -> Rgba {
     tint_like(color, palette.ground, TINT_CHROMA)
@@ -1313,8 +1385,25 @@ pub fn set_dark_gray(gray: bool) -> bool {
     changed
 }
 
+/// Switches to the Windows Explorer look (or back): its palettes and the flat content area. Set
+/// before the accent and tint, which are worked out against the palette.
+pub fn set_windows_style(on: bool) -> bool {
+    let changed = WINDOWS_STYLE.swap(on, Ordering::Relaxed) != on;
+    if changed {
+        LOOK.fetch_add(1, Ordering::Relaxed);
+    }
+    changed
+}
+
+/// Whether the Windows Explorer look is on [`set_windows_style`].
+pub fn windows_style() -> bool {
+    WINDOWS_STYLE.load(Ordering::Relaxed)
+}
+
 fn dark_palette() -> &'static Palette {
-    if DARK_GRAY.load(Ordering::Relaxed) {
+    if windows_style() {
+        &WINDOWS_DARK
+    } else if DARK_GRAY.load(Ordering::Relaxed) {
         &GRAY
     } else {
         &DARK
@@ -1322,7 +1411,9 @@ fn dark_palette() -> &'static Palette {
 }
 
 fn dark_shade() -> &'static DarkShade {
-    if DARK_GRAY.load(Ordering::Relaxed) {
+    if windows_style() {
+        &WINDOWS_SHADE
+    } else if DARK_GRAY.load(Ordering::Relaxed) {
         &GRAY_SHADE
     } else {
         &BLACK_SHADE
@@ -1330,7 +1421,13 @@ fn dark_shade() -> &'static DarkShade {
 }
 
 fn p() -> &'static Palette {
-    if is_dark() { dark_palette() } else { &LIGHT }
+    if is_dark() {
+        dark_palette()
+    } else if windows_style() {
+        &WINDOWS_LIGHT
+    } else {
+        &LIGHT
+    }
 }
 
 const fn alpha(c: Rgba, a: f32) -> Rgba {
@@ -2738,6 +2835,28 @@ mod tests {
     /// Floating layers take the background tint in the dark theme, like the sidebar (#798): the
     /// tint's hue at the overlay's own lightness, so text on menus reads as before. Without a
     /// tint, and in the light theme, the overlay is unchanged.
+    /// The Explorer theme's colors, its flat content area, and its preview.
+    #[test]
+    fn the_windows_style_is_flat_and_like_explorer() {
+        let (dark, windows, mica) = (is_dark(), windows_style(), mica());
+        set_mica(false);
+        set_windows_style(true);
+        set_dark(true);
+        assert_eq!(pack(frame()), 0x0020_2020);
+        assert_eq!(pack(surface()), 0x0027_2727);
+        assert_eq!(paper_gap(), px(0.));
+        assert_eq!(r_paper(), px(0.));
+        set_dark(false);
+        assert_eq!(pack(frame()), 0x00f3_f3f3);
+        assert_eq!(pack(surface()), 0x00ff_ffff);
+        let preview = windows_preview(true);
+        assert_eq!(pack(preview.frame), 0x0020_2020);
+        assert_eq!(pack(preview.paper), 0x0027_2727);
+        set_mica(mica);
+        set_dark(dark);
+        set_windows_style(windows);
+    }
+
     /// A color of the user's own keeps its lightness: a dark one makes the window darker, a light
     /// one cannot make it unreadable.
     #[test]

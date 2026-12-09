@@ -570,6 +570,7 @@ pub(super) static ROWS: &[Row] = &[
         appearance::dark_style,
     )
     .sub()
+    .when(appearance::dark_style_shown)
     .words(&["dark gray", "black"])
     .holds(plain!(dark_shade, |s| label_of(
         &appearance::dark_style_options(),

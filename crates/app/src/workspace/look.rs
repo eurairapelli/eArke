@@ -31,6 +31,7 @@ pub(crate) fn apply_theme(window: &mut Window, cx: &mut App) {
     let look = SettingsStore::global(cx).read(cx).settings.clone();
     let accent = chosen_accent(look.accent);
     // Before the accent and tint: they are worked out against the dark palette.
+    theme::set_windows_style(look.theme == crate::settings::ThemeMode::Windows);
     theme::set_dark_gray(look.dark_shade == crate::settings::DarkShade::Gray);
     theme::set_sidebar_collapsed(look.sidebar_collapsed);
     theme::set_accent(accent);
@@ -78,7 +79,8 @@ pub(crate) fn apply_theme(window: &mut Window, cx: &mut App) {
     let chosen = match SettingsStore::global(cx).read(cx).settings.theme {
         crate::settings::ThemeMode::Light => Some(false),
         crate::settings::ThemeMode::Dark => Some(true),
-        crate::settings::ThemeMode::System => None,
+        // Both follow the system's light/dark mode.
+        crate::settings::ThemeMode::System | crate::settings::ThemeMode::Windows => None,
     };
     // Run as another account than the desktop's, "System" is the desktop's (#1118).
     let dark = forced

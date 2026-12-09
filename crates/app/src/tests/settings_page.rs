@@ -59,6 +59,38 @@ fn accent_hex_field_applies_complete_codes(cx: &mut TestAppContext) {
     assert_eq!(input.update(cx, |i, _| i.text().to_string()), "#C2410C");
 }
 
+/// The Explorer theme tile selects the flat Windows look and hides the dark-shade choice, which
+/// belongs to Arke's own dark theme.
+#[gpui::test]
+fn the_explorer_theme_tile_selects_the_windows_look(cx: &mut TestAppContext) {
+    use crate::settings::ThemeMode;
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\o", vec![file("a.txt", 1)]);
+    let (ws, cx) = setup_workspace_with(cx, fs, Arc::new(FakeShell::default()), r"C:\o");
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "load", loaded(r"C:\o"));
+    cx.dispatch_action(crate::workspace::OpenSettings);
+    cx.run_until_parked();
+    settings_category(cx, &t!("settings.appearance"));
+    assert!(cx.debug_bounds("dark-style").is_some());
+
+    press_as(cx, "RadioButton", &t!("settings.theme_windows"));
+    cx.run_until_parked();
+    assert_eq!(settings(cx).theme, ThemeMode::Windows);
+    assert!(crate::theme::windows_style());
+    assert_eq!(crate::theme::paper_gap(), gpui::px(0.));
+    assert!(
+        cx.debug_bounds("dark-style").is_none(),
+        "the Explorer theme has its own light and dark palettes"
+    );
+
+    // Back to Arke's dark theme for the rest of the process (the look is global).
+    press_as(cx, "RadioButton", &t!("settings.theme_dark"));
+    cx.run_until_parked();
+    assert_eq!(settings(cx).theme, ThemeMode::Dark);
+    assert!(!crate::theme::windows_style());
+}
+
 /// Tint hex field: shows the custom color, applies only complete codes, and follows changes made
 /// elsewhere (the hue strip, another swatch).
 #[gpui::test]

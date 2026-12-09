@@ -242,7 +242,8 @@ pub(crate) enum LastTabAction {
     Home,
 }
 
-/// Dark, light, or follow the system.
+/// Dark, light, follow the system, or the flat Windows Explorer look (which follows the system's
+/// light/dark mode).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum ThemeMode {
@@ -250,6 +251,8 @@ pub(crate) enum ThemeMode {
     System,
     Light,
     Dark,
+    /// Windows Explorer's colors and flat content area, light or dark with Windows.
+    Windows,
 }
 
 /// Accent color for selection, focus and buttons. Stored as a string: `"arke"` (default orange),

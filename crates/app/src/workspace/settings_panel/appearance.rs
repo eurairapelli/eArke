@@ -401,7 +401,13 @@ pub(super) fn theme_label(mode: ThemeMode) -> Cow<'static, str> {
         ThemeMode::System => t!("settings.theme_system"),
         ThemeMode::Light => t!("settings.theme_light"),
         ThemeMode::Dark => t!("settings.theme_dark"),
+        ThemeMode::Windows => t!("settings.theme_windows"),
     }
+}
+
+/// The dark style is Arke's own; the Windows theme has its own light and dark palettes.
+pub(super) fn dark_style_shown(p: &Page<'_>) -> bool {
+    p.s.theme != ThemeMode::Windows
 }
 
 /// Name of the current accent: the swatch name, or the hex value for a custom color.
