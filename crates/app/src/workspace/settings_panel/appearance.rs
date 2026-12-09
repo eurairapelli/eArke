@@ -15,8 +15,8 @@ use gpui::{
 use rust_i18n::t;
 
 use super::rows::{
-    OptionFont, Ui, card, choice, choice_with, expander, row, row_over, set, sub_row, sub_row_with,
-    text_button,
+    OptionFont, Ui, card, choice, choice_with, expander, icon_col, row, row_over, set, sub_row,
+    sub_row_with, text_button,
 };
 use super::tiles::{
     Held, THEME_TILE, mode_tiles, pick, radio_group, swatch, swatch_ring, swatch_size,
@@ -168,7 +168,24 @@ pub(super) fn tint(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElement 
         })
         .into_any_element();
     if material_shown(p) {
-        sub_row(t!("settings.tint"), body)
+        // The control goes right after the label, not at the card's right edge: at a narrow
+        // window the edge is where the settings column is cut off, and the tint must stay
+        // reachable there.
+        div()
+            .pl(theme::s_16() + icon_col() + theme::s_16())
+            .pr(theme::s_16())
+            .pb(theme::s_12())
+            .flex()
+            .items_center()
+            .gap(theme::s_16())
+            .child(
+                div()
+                    .flex_none()
+                    .text_size(theme::fs_14())
+                    .child(t!("settings.tint")),
+            )
+            .child(body)
+            .into_any_element()
     } else {
         card(
             Icon::Window,
