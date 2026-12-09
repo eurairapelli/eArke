@@ -124,7 +124,8 @@ pub(super) fn material_shown(_: &Page<'_>) -> bool {
 /// The window background card: the material of the sidebar and the top bar, with the tint as the
 /// line under it (`registry.rs`).
 pub(super) fn material(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
-    card(
+    // Under the title, not at the card's right edge: a narrow window cuts that edge off.
+    row_over(
         Icon::Window,
         t!("settings.backdrop"),
         Some(t!("settings.backdrop_desc")),
