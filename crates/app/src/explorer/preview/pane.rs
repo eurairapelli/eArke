@@ -561,7 +561,13 @@ impl PreviewPane {
         };
         // In search results the item's folder isn't the one on screen: its location goes there.
         let reveal = self.props.search_mode;
-        let rows = self.preview_details(preview);
+        let mut rows = self.preview_details(preview);
+        if let Some(tags) = crate::tags::TagStore::get(cx)
+            .map(|store| store.tags_text(&preview.path))
+            .filter(|tags| !tags.is_empty())
+        {
+            rows.push((t!("col.tags").into_owned(), tags));
+        }
         let label_w = detail_label_w(rows.iter().map(|(key, _)| key.as_str()));
         div()
             .flex()
@@ -1666,6 +1672,7 @@ pub(super) fn detail_icon(key: &str) -> Option<crate::assets::Icon> {
         ("col.created", Icon::Calendar),
         ("col.modified", Icon::Clock),
         ("col.location", Icon::Folder),
+        ("col.tags", Icon::Tag),
         ("preview.dimensions", Icon::Dimensions),
         ("preview.duration", Icon::History),
         ("preview.bitrate", Icon::Bolt),

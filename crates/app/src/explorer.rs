@@ -66,6 +66,7 @@ mod preview;
 mod refresh_flash;
 #[cfg(test)]
 pub(crate) use refresh_flash::TINT as REFRESH_TINT;
+mod saved_searches;
 pub(crate) mod scope;
 mod search;
 pub(crate) mod search_select;
@@ -80,6 +81,7 @@ mod sort_filter;
 mod sortopts;
 mod status_chip;
 mod status_total;
+mod tag_editor;
 mod toolbar;
 mod top_bar;
 mod tree;
@@ -197,6 +199,12 @@ actions!(
         FindDuplicates,
         /// Renames the selection with find and replace, a format and numbering.
         BatchRename,
+        /// Alt+T: the tags of the selection, as check boxes and a field for a new one.
+        EditTags,
+        /// The saved searches dialog.
+        SavedSearches,
+        /// The saved searches dialog, ready to name the current search.
+        SaveSearch,
         FocusPathBar,
         FocusFilter,
         FocusSearch,
@@ -323,6 +331,7 @@ pub(crate) fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-h", ToggleHidden, root),
         KeyBinding::new("ctrl-shift-c", CopyAsPath, root),
         KeyBinding::new("ctrl-shift-a", AddToShelf, root),
+        KeyBinding::new("alt-t", EditTags, root),
     ]);
     // Same as Explorer: Ctrl+Shift+6 details, Ctrl+Shift+1/2/3/4 extra large, large, medium and
     // small icons. The photo wall takes Ctrl+Shift+9, which Explorer leaves free (its 5, 7 and 8
@@ -1097,6 +1106,10 @@ pub(crate) struct Explorer {
     pub(crate) dup_dialog: Option<duplicates::DialogState>,
     /// The "Batch rename" dialog, while it is open.
     pub(crate) batch_rename: Option<batch_rename::DialogState>,
+    /// The tags editor, while it is open.
+    pub(crate) tag_editor: Option<tag_editor::State>,
+    /// The saved searches dialog, while it is open.
+    pub(crate) saved_searches: Option<saved_searches::State>,
     /// Items a recycle left because they are too big for the Recycle Bin, waiting to be asked
     /// about (the dialog needs a Window; asked during render, once no other dialog is open).
     pub(crate) too_big_ask: Option<(Vec<PathBuf>, ops::OpFollowUp)>,
@@ -1346,9 +1359,15 @@ impl Explorer {
         // the periodic poll: the top bar's ring and overlay), Undo and Redo, the items cut to the
         // clipboard (drawn faded) and the column widths, which a drag in any window changes.
         subscriptions.extend(crate::redraw::follow(
-            Stores::OPS | Stores::UNDO | Stores::CUT | Stores::PREFS,
+            Stores::OPS | Stores::UNDO | Stores::CUT | Stores::PREFS | Stores::TAGS,
             cx,
         ));
+        // A `tag:` filter on screen matches another set of files once the tags change.
+        let tags = crate::tags::TagStore::global(cx);
+        subscriptions.push(cx.observe(&tags, |this, _, cx| {
+            this.ensure_filtered(cx);
+            cx.notify();
+        }));
 
         let list_focus = cx.focus_handle();
         window.focus(&list_focus, cx);
@@ -1455,6 +1474,8 @@ impl Explorer {
             confirm_dialog: confirm::ConfirmDialog::new(),
             dup_dialog: None,
             batch_rename: None,
+            tag_editor: None,
+            saved_searches: None,
             too_big_ask: None,
             admin_ask: None,
             properties_ask: Vec::new(),

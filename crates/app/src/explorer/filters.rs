@@ -47,7 +47,7 @@ pub(crate) const FACETS: [Facet; 3] = [Facet::Type, Facet::Size, Facet::Date];
 
 /// Inputs a filter result depends on: directory, content version, sort, query. Any change means
 /// recompute.
-pub(super) type FilterKey = (Gen, u64, SortSpec, String);
+pub(super) type FilterKey = (Gen, u64, SortSpec, String, u64);
 
 /// A filter result and the inputs it was made from.
 pub(super) struct Filtered {
@@ -812,6 +812,7 @@ impl Explorer {
         key: FilterKey,
         entries: Arc<Vec<Entry>>,
         query: Query,
+        tagged: Option<Arc<std::collections::HashSet<String>>>,
         cx: &mut Context<Self>,
     ) {
         let (Some(matcher), Some(dir)) = (
@@ -855,6 +856,11 @@ impl Explorer {
             let candidates: Vec<Entry> = filter_by_query(&entries, &query)
                 .unwrap_or_default()
                 .into_iter()
+                .filter(|entry| {
+                    tagged.as_ref().is_none_or(|tagged| {
+                        tagged.contains(&arke_core::path::key(&dir.join(&*entry.name)))
+                    })
+                })
                 .filter(worth_reading)
                 .collect();
             total.store(candidates.len(), Ordering::Relaxed);

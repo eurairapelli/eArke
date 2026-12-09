@@ -297,6 +297,7 @@ impl Explorer {
             C::Checksums(action) => self.checksums(action, cx),
             C::FindDuplicates => self.start_duplicate_scan(window, cx),
             C::BatchRename => self.start_batch_rename(window, cx),
+            C::EditTags => self.start_tag_editor(window, cx),
             // The same as the buttons in the pane row.
             C::ToggleSync => cx.emit(ExplorerEvent::ToggleSync),
             C::ToggleCompare => cx.emit(ExplorerEvent::ToggleCompare),

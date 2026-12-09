@@ -1868,6 +1868,259 @@ duplicates.real_files:
   ru: "Дубликаты ищутся среди файлов на этом ПК, а не внутри архива"
   fr: "Les doublons se cherchent parmi les fichiers de ce PC, pas dans une archive"
   ko: "중복 파일은 압축 파일 내부가 아닌 이 PC의 파일에서 찾을 수 있습니다"
+saved.title:
+  en: Saved searches
+  zh-TW: 已儲存的搜尋
+  zh-CN: 已保存的搜索
+  de: Gespeicherte Suchen
+  es: Búsquedas guardadas
+  pt-BR: Pesquisas salvas
+  ja: 保存した検索
+  ru: "Сохранённые поиски"
+  fr: "Recherches enregistrées"
+  ko: "저장된 검색"
+saved.count:
+  en: "%{count} saved searches"
+  zh-TW: "已儲存 %{count} 個搜尋"
+  zh-CN: "已保存 %{count} 个搜索"
+  de: "%{count} gespeicherte Suchen"
+  es: "%{count} búsquedas guardadas"
+  pt-BR: "%{count} pesquisas salvas"
+  ja: "保存した検索 %{count} 件"
+  ru: "Сохранённых поисков: %{count}"
+  fr: "%{count} recherches enregistrées"
+  ko: "저장된 검색 %{count}개"
+saved.empty:
+  en: No saved searches yet.
+  zh-TW: 尚無已儲存的搜尋。
+  zh-CN: 还没有保存的搜索。
+  de: Noch keine gespeicherten Suchen.
+  es: Aún no hay búsquedas guardadas.
+  pt-BR: Ainda não há pesquisas salvas.
+  ja: 保存した検索はまだありません。
+  ru: "Сохранённых поисков пока нет."
+  fr: "Aucune recherche enregistrée pour l'instant."
+  ko: "저장된 검색이 없습니다."
+saved.name:
+  en: Name
+  zh-TW: 名稱
+  zh-CN: 名称
+  de: Name
+  es: Nombre
+  pt-BR: Nome
+  ja: 名前
+  ru: "Название"
+  fr: "Nom"
+  ko: "이름"
+saved.hint:
+  en: A name for the search being saved, or for renaming the selected one.
+  zh-TW: 要儲存或重新命名所選搜尋的名稱。
+  zh-CN: 要保存的搜索名称，或用于重命名所选搜索。
+  de: Ein Name für die zu speichernde oder die ausgewählte Suche.
+  es: Un nombre para la búsqueda que se guarda o para renombrar la seleccionada.
+  pt-BR: Um nome para a pesquisa a salvar ou para renomear a selecionada.
+  ja: 保存する検索の名前、または選択した検索の新しい名前。
+  ru: "Имя для сохраняемого поиска или новое имя выбранного."
+  fr: "Un nom pour la recherche à enregistrer ou pour renommer celle qui est sélectionnée."
+  ko: "저장할 검색의 이름 또는 선택한 검색의 새 이름."
+saved.nothing_to_save:
+  en: Type a search in the box first.
+  zh-TW: 請先在方塊中輸入搜尋。
+  zh-CN: 请先在框中输入搜索。
+  de: Geben Sie zuerst eine Suche in das Feld ein.
+  es: Escribe antes una búsqueda en el cuadro.
+  pt-BR: Digite antes uma pesquisa na caixa.
+  ja: 先に検索ボックスへ検索語を入力してください。
+  ru: "Сначала введите поиск в поле."
+  fr: "Saisissez d'abord une recherche dans le champ."
+  ko: "먼저 검색 상자에 검색어를 입력하세요."
+saved.full:
+  en: "At most %{max} searches can be saved."
+  zh-TW: "最多隻能儲存 %{max} 個搜尋。"
+  zh-CN: "最多只能保存 %{max} 个搜索。"
+  de: "Es lassen sich höchstens %{max} Suchen speichern."
+  es: "Se pueden guardar como máximo %{max} búsquedas."
+  pt-BR: "É possível salvar no máximo %{max} pesquisas."
+  ja: "保存できる検索は最大 %{max} 件です。"
+  ru: "Можно сохранить не больше %{max} поисков."
+  fr: "On peut enregistrer au plus %{max} recherches."
+  ko: "검색은 최대 %{max}개까지 저장할 수 있습니다."
+saved.saved:
+  en: "Saved “%{name}”"
+  zh-TW: "已儲存「%{name}」"
+  zh-CN: "已保存“%{name}”"
+  de: "„%{name}“ gespeichert"
+  es: "“%{name}” guardada"
+  pt-BR: "“%{name}” salva"
+  ja: "「%{name}」を保存しました"
+  ru: "Сохранено: «%{name}»"
+  fr: "« %{name} » enregistrée"
+  ko: "‘%{name}’ 저장됨"
+saved.name_empty:
+  en: The name is empty.
+  zh-TW: 名稱為空。
+  zh-CN: 名称为空。
+  de: Der Name ist leer.
+  es: El nombre está vacío.
+  pt-BR: O nome está vazio.
+  ja: 名前が空です。
+  ru: "Имя пустое."
+  fr: "Le nom est vide."
+  ko: "이름이 비어 있습니다."
+saved.save_current:
+  en: Save this search
+  zh-TW: 儲存此搜尋
+  zh-CN: 保存此搜索
+  de: Diese Suche speichern
+  es: Guardar esta búsqueda
+  pt-BR: Salvar esta pesquisa
+  ja: この検索を保存
+  ru: "Сохранить поиск"
+  fr: "Enregistrer cette recherche"
+  ko: "이 검색 저장"
+saved.rename:
+  en: Rename
+  zh-TW: 重新命名
+  zh-CN: 重命名
+  de: Umbenennen
+  es: Cambiar nombre
+  pt-BR: Renomear
+  ja: 名前を変更
+  ru: "Переименовать"
+  fr: "Renommer"
+  ko: "이름 바꾸기"
+saved.remove:
+  en: Remove
+  zh-TW: 移除
+  zh-CN: 移除
+  de: Entfernen
+  es: Quitar
+  pt-BR: Remover
+  ja: 削除
+  ru: "Удалить"
+  fr: "Retirer"
+  ko: "제거"
+saved.open:
+  en: Open
+  zh-TW: 開啟
+  zh-CN: 打开
+  de: Öffnen
+  es: Abrir
+  pt-BR: Abrir
+  ja: 開く
+  ru: "Открыть"
+  fr: "Ouvrir"
+  ko: "열기"
+tags.title:
+  en: Tags
+  zh-TW: 標籤
+  zh-CN: 标签
+  de: Tags
+  es: Etiquetas
+  pt-BR: Etiquetas
+  ja: タグ
+  ru: "Метки"
+  fr: "Étiquettes"
+  ko: "태그"
+tags.count:
+  en: "%{count} items selected"
+  zh-TW: "已選取 %{count} 個項目"
+  zh-CN: "已选择 %{count} 个项目"
+  de: "%{count} Elemente ausgewählt"
+  es: "%{count} elementos seleccionados"
+  pt-BR: "%{count} itens selecionados"
+  ja: "%{count} 個の項目を選択中"
+  ru: "Выбрано элементов: %{count}"
+  fr: "%{count} éléments sélectionnés"
+  ko: "항목 %{count}개 선택됨"
+tags.none:
+  en: The selection has no tags yet.
+  zh-TW: 選取的項目尚無標籤。
+  zh-CN: 所选项目还没有标签。
+  de: Die Auswahl hat noch keine Tags.
+  es: La selección aún no tiene etiquetas.
+  pt-BR: A seleção ainda não tem etiquetas.
+  ja: 選択した項目にはまだタグがありません。
+  ru: "У выбранных элементов пока нет меток."
+  fr: "La sélection n'a pas encore d'étiquettes."
+  ko: "선택한 항목에는 아직 태그가 없습니다."
+tags.on_selection:
+  en: On the selection
+  zh-TW: 選取項目上的標籤
+  zh-CN: 所选项目的标签
+  de: Auf der Auswahl
+  es: En la selección
+  pt-BR: Na seleção
+  ja: 選択項目のタグ
+  ru: "У выбранных элементов"
+  fr: "Sur la sélection"
+  ko: "선택 항목의 태그"
+tags.all:
+  en: Other tags
+  zh-TW: 其他標籤
+  zh-CN: 其他标签
+  de: Andere Tags
+  es: Otras etiquetas
+  pt-BR: Outras etiquetas
+  ja: ほかのタグ
+  ru: "Другие метки"
+  fr: "Autres étiquettes"
+  ko: "다른 태그"
+tags.add:
+  en: Add a tag
+  zh-TW: 新增標籤
+  zh-CN: 添加标签
+  de: Tag hinzufügen
+  es: Añadir una etiqueta
+  pt-BR: Adicionar uma etiqueta
+  ja: タグを追加
+  ru: "Добавить метку"
+  fr: "Ajouter une étiquette"
+  ko: "태그 추가"
+tags.hint:
+  en: Type a tag and press Enter. Case does not matter.
+  zh-TW: 輸入標籤後按 Enter。大小寫不拘。
+  zh-CN: 输入标签后按 Enter。不区分大小写。
+  de: Tag eingeben und Enter drücken. Groß- und Kleinschreibung zählt nicht.
+  es: Escribe una etiqueta y pulsa Intro. No distingue mayúsculas.
+  pt-BR: Digite uma etiqueta e pressione Enter. Maiúsculas não importam.
+  ja: タグを入力して Enter を押します。大文字と小文字は区別されません。
+  ru: "Введите метку и нажмите Enter. Регистр не важен."
+  fr: "Saisissez une étiquette et appuyez sur Entrée. La casse n'a pas d'importance."
+  ko: "태그를 입력하고 Enter를 누르세요. 대소문자는 구분하지 않습니다."
+tags.done:
+  en: Done
+  zh-TW: 完成
+  zh-CN: 完成
+  de: Fertig
+  es: Listo
+  pt-BR: Concluído
+  ja: 完了
+  ru: "Готово"
+  fr: "Terminé"
+  ko: "완료"
+tags.full:
+  en: "The tag list is full (%{max} files). Remove a tag from a file first."
+  zh-TW: "標籤清單已滿（%{max} 個檔案）。請先移除某個檔案的標籤。"
+  zh-CN: "标签列表已满（%{max} 个文件）。请先移除某个文件的标签。"
+  de: "Die Tag-Liste ist voll (%{max} Dateien). Entfernen Sie zuerst einen Tag von einer Datei."
+  es: "La lista de etiquetas está llena (%{max} archivos). Quita antes una etiqueta de un archivo."
+  pt-BR: "A lista de etiquetas está cheia (%{max} arquivos). Remova antes uma etiqueta de um arquivo."
+  ja: "タグ一覧がいっぱいです（%{max} ファイル）。先にいずれかのファイルからタグを外してください。"
+  ru: "Список меток заполнен (%{max} файлов). Сначала снимите метку с какого-нибудь файла."
+  fr: "La liste d'étiquettes est pleine (%{max} fichiers). Retirez d'abord une étiquette d'un fichier."
+  ko: "태그 목록이 가득 찼습니다(%{max}개 파일). 먼저 파일에서 태그를 제거하세요."
+tags.real_files:
+  en: Tags belong to files on this PC, not to the contents of an archive
+  zh-TW: 標籤屬於此 PC 的檔案，不適用於壓縮檔內容
+  zh-CN: 标签属于此 PC 的文件，不适用于压缩包内容
+  de: Tags gehören zu Dateien auf diesem PC, nicht zu Inhalten eines Archivs
+  es: Las etiquetas pertenecen a archivos de este PC, no al contenido de un archivo comprimido
+  pt-BR: Etiquetas pertencem a arquivos deste PC, não ao conteúdo de um arquivo compactado
+  ja: タグはこの PC のファイルに付くもので、アーカイブ内の内容には付きません
+  ru: "Метки относятся к файлам на этом ПК, а не к содержимому архива"
+  fr: "Les étiquettes appartiennent aux fichiers de ce PC, pas au contenu d'une archive"
+  ko: "태그는 이 PC의 파일에 붙는 것이며 압축 파일 내용에는 적용되지 않습니다"
 batch.title:
   en: Batch rename
   zh-TW: 批次重新命名

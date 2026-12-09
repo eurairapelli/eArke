@@ -300,6 +300,14 @@ pub(crate) static COMMANDS: &[Command] = &[
         crate::explorer::FindDuplicates
     ),
     command!("batch_rename", EXPLORER, [], crate::explorer::BatchRename),
+    command!("edit_tags", EXPLORER, ["alt-t"], crate::explorer::EditTags),
+    command!(
+        "saved_searches",
+        EXPLORER,
+        [],
+        crate::explorer::SavedSearches
+    ),
+    command!("save_search", EXPLORER, [], crate::explorer::SaveSearch),
     command!(
         "toggle_search_mode",
         EXPLORER,

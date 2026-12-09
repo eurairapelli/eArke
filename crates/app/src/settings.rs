@@ -64,6 +64,19 @@ pub(crate) enum SidebarSection {
     Shelf,
 }
 
+/// A search saved by name: its query as typed, and the folder it starts in (`None`: the whole
+/// computer).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct SavedSearch {
+    pub(crate) name: String,
+    pub(crate) query: String,
+    #[serde(default)]
+    pub(crate) scope: Option<PathBuf>,
+}
+
+/// Most saved searches one settings file keeps.
+pub(crate) const MAX_SAVED_SEARCHES: usize = 100;
+
 /// Reads the collapsed sections, skipping names this version doesn't know (a section added later):
 /// one unknown name must not fail the whole file, which would fall back to the defaults.
 fn known_sections<'de, D: serde::Deserializer<'de>>(
@@ -685,6 +698,7 @@ pub(crate) struct ColumnWidths {
     pub(crate) attributes: Option<u16>,
     pub(crate) link_target: Option<u16>,
     pub(crate) dimensions: Option<u16>,
+    pub(crate) tags: Option<u16>,
     pub(crate) location: Option<u16>,
     /// Keys this version doesn't know, such as a later version's: kept and written back as they
     /// were, as [`Settings::other`] is.
@@ -705,6 +719,7 @@ impl ColumnWidths {
             Col::Attributes => self.attributes,
             Col::LinkTarget => self.link_target,
             Col::Dimensions => self.dimensions,
+            Col::Tags => self.tags,
             Col::Location => self.location,
         }
     }
@@ -721,6 +736,7 @@ impl ColumnWidths {
             Col::Attributes => &mut self.attributes,
             Col::LinkTarget => &mut self.link_target,
             Col::Dimensions => &mut self.dimensions,
+            Col::Tags => &mut self.tags,
             Col::Location => &mut self.location,
         };
         *slot = width;
@@ -1040,6 +1056,9 @@ pub(crate) struct Settings {
     /// Batch rename rules saved in its dialog.
     #[serde(default)]
     pub(crate) rename_presets: Vec<crate::batch_rename::RenamePreset>,
+    /// Named searches: the query as typed, and the folder it starts in.
+    #[serde(default)]
+    pub(crate) saved_searches: Vec<SavedSearch>,
     /// Copies, moves and deletes on the same physical drive run one after another.
     pub(crate) queue_same_drive: bool,
     /// Read copies back and compare them with their sources.
@@ -1101,6 +1120,8 @@ pub(crate) struct Settings {
     pub(crate) show_attributes: bool,
     pub(crate) show_link_target: bool,
     pub(crate) show_dimensions: bool,
+    /// The Tags column, off by default like the other extra columns.
+    pub(crate) show_tags: bool,
     /// Details columns after Name, left to right, as dragged in the header (`prefs::Col` keys).
     /// Unknown keys are ignored and missing columns keep their default place, so files from
     /// other versions still load.
@@ -1301,6 +1322,7 @@ impl Default for Settings {
             confirm_recycle: false,
             warn_extension_change: true,
             rename_presets: Vec::new(),
+            saved_searches: Vec::new(),
             queue_same_drive: true,
             verify_copies: false,
             external_copy: String::new(),
@@ -1327,6 +1349,7 @@ impl Default for Settings {
             show_attributes: false,
             show_link_target: false,
             show_dimensions: false,
+            show_tags: false,
             column_order: Vec::new(),
             decimal_sizes: false,
             tray_icon: true,
@@ -3608,6 +3631,7 @@ mod tests {
                 "modified",
                 "name",
                 "size",
+                "tags",
                 "type"
             ]
         );

@@ -1641,6 +1641,39 @@ cmd.batch_rename:
   ru: "Пакетное переименование"
   fr: "Renommer en lot"
   ko: "일괄 이름 바꾸기"
+cmd.edit_tags:
+  en: Edit tags
+  zh-TW: 編輯標籤
+  zh-CN: 编辑标签
+  de: Tags bearbeiten
+  es: Editar etiquetas
+  pt-BR: Editar etiquetas
+  ja: タグを編集
+  ru: "Изменить метки"
+  fr: "Modifier les étiquettes"
+  ko: "태그 편집"
+cmd.saved_searches:
+  en: Saved searches
+  zh-TW: 已儲存的搜尋
+  zh-CN: 已保存的搜索
+  de: Gespeicherte Suchen
+  es: Búsquedas guardadas
+  pt-BR: Pesquisas salvas
+  ja: 保存した検索
+  ru: "Сохранённые поиски"
+  fr: "Recherches enregistrées"
+  ko: "저장된 검색"
+cmd.save_search:
+  en: Save this search
+  zh-TW: 儲存此搜尋
+  zh-CN: 保存此搜索
+  de: Diese Suche speichern
+  es: Guardar esta búsqueda
+  pt-BR: Salvar esta pesquisa
+  ja: この検索を保存
+  ru: "Сохранить поиск"
+  fr: "Enregistrer cette recherche"
+  ko: "이 검색 저장"
 cmd.toggle_search_mode:
   en: Switch search mode
   zh-TW: 切換搜尋模式

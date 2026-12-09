@@ -49,6 +49,8 @@ impl Stores {
     /// Whether programs run as administrator reach this Arke, for Settings (`machine_class`,
     /// #451).
     pub(crate) const ADMIN_PROGRAMS: Self = Self(1 << 13);
+    /// The file tags (`TagStore`).
+    pub(crate) const TAGS: Self = Self(1 << 14);
 
     const fn has(self, part: Self) -> bool {
         self.0 & part.0 == part.0
@@ -120,6 +122,13 @@ pub(crate) fn follow<V: 'static>(stores: Stores, cx: &mut Context<V>) -> Vec<Sub
     if stores.has(Stores::REPORT) {
         watch.push(cx.observe_global::<crate::workspace::ReportDraft>(|_, cx| cx.notify()));
         watch.push(cx.observe_global::<crate::workspace::ReportNote>(|_, cx| cx.notify()));
+    }
+    if stores.has(Stores::TAGS) {
+        // The store itself is an entity: observe it for changes after it is made.
+        let tags = crate::tags::TagStore::global(cx);
+        watch.push(cx.observe(&tags, |_, _, cx| cx.notify()));
+        // The global is set once at startup; following it keeps the store itself observed.
+        watch.push(cx.observe_global::<crate::tags::GlobalTags>(|_, cx| cx.notify()));
     }
     #[cfg(windows)]
     if stores.has(Stores::ADMIN_PROGRAMS) {

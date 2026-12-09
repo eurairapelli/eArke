@@ -3661,6 +3661,31 @@ impl Explorer {
             matches!(result, Ok(OpOutcome::Done)),
             cx,
         );
+        // Tags follow Arke's own renames and moves: the undo record says where each item is now.
+        if matches!(result, Ok(OpOutcome::Done))
+            && matches!(
+                follow.op.as_deref(),
+                Some(FileOp::Rename { .. } | FileOp::RenameMany { .. } | FileOp::Move { .. })
+            )
+            && let Some(Undo::PutBack(items)) = follow.undo.as_ref()
+        {
+            let moved: Vec<(PathBuf, PathBuf)> = items
+                .iter()
+                .filter(|item| !item.now.starts_with("::"))
+                .map(|item| (item.parent.join(&item.name), PathBuf::from(&item.now)))
+                .filter(|(old, new)| old != new)
+                .collect();
+            if !moved.is_empty() {
+                crate::tags::TagStore::global(cx).update(cx, |store, cx| {
+                    for (old, new) in &moved {
+                        store.move_path(old, new);
+                    }
+                    cx.notify();
+                });
+                self.ensure_filtered(cx);
+                cx.notify();
+            }
+        }
         let here = follow.dest.is_none() || follow.dest.as_deref() == self.current_path();
         // Servers and WSL folders send no change notifications (#804): relist to show what the
         // operation changed.

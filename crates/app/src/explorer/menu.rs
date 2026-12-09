@@ -180,6 +180,8 @@ pub(crate) enum MenuCommand {
     FindDuplicates,
     /// Rename the selection with find and replace, a format and numbering.
     BatchRename,
+    /// The tags of the selection (Alt+T).
+    EditTags,
     /// Path bar: copy the address as plain text, without quotes.
     CopyAddress,
     /// Path bar: switch to typing a path.
@@ -319,6 +321,7 @@ const fn glyph_for(command: MenuCommand) -> Option<Icon> {
         C::ImportSettings => Icon::Settings,
         C::Checksums(_) => Icon::FtText,
         C::FindDuplicates => Icon::Subfolders,
+        C::EditTags => Icon::Tag,
         C::SetBackground => Icon::Image,
         C::KeepOnDevice => Icon::Drive,
         C::OpenFileLocation | C::OpenHitLocation | C::GoToLinkTarget => Icon::Folder,

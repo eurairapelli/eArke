@@ -1031,6 +1031,11 @@ impl Explorer {
         if targets.iter().all(|(_, is_dir)| !*is_dir) {
             entries.push(Self::checksum_submenu());
         }
+        entries.push(item(
+            lab("tags", t!("menu.tags")),
+            Some("Alt+T"),
+            C::EditTags,
+        ));
         if !self.search.mode {
             entries.push(item(
                 lab("batch_rename", t!("menu.batch_rename")),

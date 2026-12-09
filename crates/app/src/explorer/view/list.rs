@@ -567,7 +567,7 @@ impl Explorer {
                     )
                     .when(columns, |d| d.children(Self::column_row_tail(entry)))
                     .when(!columns, |d| {
-                        d.children(self.detail_cells(entry))
+                        d.children(self.detail_cells(entry, cx))
                     })
                     .children(ime_anchor)
                     .into_any_element()

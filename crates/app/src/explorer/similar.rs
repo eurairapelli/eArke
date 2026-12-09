@@ -139,11 +139,22 @@ impl Explorer {
         }
     }
 
-    /// The subfolder search's query.
+    /// The subfolder search's query. `tag:` terms are left out: they filter the hits, they are
+    /// not names. A search that is only tags still asks for every name (`^`), so the walk finds
+    /// the files the tags are on.
     pub(super) fn search_query(&self) -> iq::Query {
+        let (core, tags) = crate::tags::split_tags(&self.query);
+        let mut query = iq::Query::parse(
+            if tags.is_empty() { &self.query } else { &core },
+            crate::platform::sys::clock(),
+        );
+        if query.is_empty() && !tags.is_empty() {
+            // Nucleo's prefix operator with nothing after it: every name matches.
+            query.text = "^".into();
+        }
         iq::Query {
             names: self.search_names(),
-            ..iq::Query::parse(&self.query, crate::platform::sys::clock())
+            ..query
         }
     }
 

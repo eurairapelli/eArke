@@ -278,11 +278,15 @@ impl Explorer {
             return;
         }
         let Some(model) = &self.model else { return };
+        let tags = crate::tags::TagStore::global(cx);
+        let (core, wanted_tags) = crate::tags::split_tags(&self.query);
+        let tag_revision = tags.read(cx).revision();
         let key: FilterKey = (
             model.generation,
             model.version,
             model.sorted_by,
             self.query.clone(),
+            tag_revision,
         );
         if self.filter.result.as_ref().is_some_and(|f| f.key == key)
             || self.filter.inflight.as_ref() == Some(&key)
@@ -290,14 +294,23 @@ impl Explorer {
             return;
         }
         let entries = Arc::clone(&model.entries);
-        let query = Query::parse(&self.query, crate::platform::sys::clock());
+        let dir = model.path.clone();
+        // The paths that have all the `tag:` terms, so the filter doesn't ask per entry.
+        let tagged =
+            (!wanted_tags.is_empty()).then(|| Arc::new(tags.read(cx).matching_paths(&wanted_tags)));
+        let query = Query::parse(&core, crate::platform::sys::clock());
         if query.content_needle().is_some() {
-            self.start_content_filter(key, entries, query, cx);
+            self.start_content_filter(key, entries, query, tagged, cx);
             return;
         }
         self.filter.content = None;
         if entries.len() <= INLINE_FILTER_MAX {
-            let result = filter_by_query(&entries, &query).unwrap_or_default();
+            let mut result = filter_by_query(&entries, &query).unwrap_or_else(|| entries.to_vec());
+            if let Some(tagged) = &tagged {
+                result.retain(|entry| {
+                    tagged.contains(&arke_core::path::key(&dir.join(&*entry.name)))
+                });
+            }
             self.filter.result = Some(Filtered {
                 key,
                 entries: Arc::new(result),
@@ -311,14 +324,32 @@ impl Explorer {
         self.filter.task = Some(cx.spawn(async move |this, cx| {
             let result = cx
                 .background_executor()
-                .spawn(async move { filter_by_query(&entries, &query).unwrap_or_default() })
+                .spawn(async move {
+                    let matched =
+                        filter_by_query(&entries, &query).unwrap_or_else(|| entries.to_vec());
+                    let Some(tagged) = &tagged else {
+                        return matched;
+                    };
+                    matched
+                        .into_iter()
+                        .filter(|entry| {
+                            tagged.contains(&arke_core::path::key(&dir.join(&*entry.name)))
+                        })
+                        .collect()
+                })
                 .await;
             let _ = this.update(cx, |this, cx| {
                 this.filter.inflight = None;
-                let current = this
-                    .model
-                    .as_ref()
-                    .map(|m| (m.generation, m.version, m.sorted_by, this.query.clone()));
+                let revision = crate::tags::TagStore::global(cx).read(cx).revision();
+                let current = this.model.as_ref().map(|m| {
+                    (
+                        m.generation,
+                        m.version,
+                        m.sorted_by,
+                        this.query.clone(),
+                        revision,
+                    )
+                });
                 if this.is_filtering() && current.as_ref() == Some(&key) {
                     this.filter.result = Some(Filtered {
                         key,
