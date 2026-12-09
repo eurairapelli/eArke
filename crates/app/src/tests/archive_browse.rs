@@ -117,3 +117,60 @@ fn a_zip_opens_as_virtual_folders(cx: &mut TestAppContext) {
     );
     assert_eq!(names(&view, cx), ["a.zip", "plain.txt"]);
 }
+
+/// Dragging an entry out of an archive hands other programs real files: the entry is extracted
+/// to the temp folder first. Inside Arke an archive drag is no drop, its names aren't files.
+#[gpui::test]
+fn an_entry_dragged_out_of_an_archive_is_extracted_first(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, MouseButton, point, px};
+    let fs = FakeFs::new();
+    let shell = Arc::new(FakeShell::default());
+    fs.insert_dir(r"C:\z", vec![file("a.zip", 100)]);
+    fs.set_content(
+        r"C:\z\a.zip",
+        zip_bytes(&[("dir/", b""), ("dir/one.txt", b"one"), ("top.txt", b"top")]),
+    );
+    let (ws, cx) = setup_workspace_with(cx, fs, Arc::clone(&shell), r"C:\z");
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "load", loaded(r"C:\z"));
+    cx.simulate_keystrokes("home enter");
+    wait_until(cx, &view, "archive", loaded(r"C:\z\a.zip"));
+    assert_eq!(names(&view, cx), ["dir", "top.txt"]);
+
+    let (bounds, row) = view.update(cx, |v, _| (v.list_bounds_for_test(), v.row_height()));
+    let start = point(bounds.left() + px(60.), bounds.top() + row * 1.5);
+    cx.simulate_mouse_down(start, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(
+        start + point(px(30.), px(4.)),
+        Some(MouseButton::Left),
+        Modifiers::none(),
+    );
+    cx.run_until_parked();
+    // The entry is extracted in the background; the drag can leave once it is there.
+    wait_until_app(cx, &view, "entry extracted", |_, cx| {
+        cx.has_global::<crate::explorer::PendingDragOut>()
+    });
+    let dragged = crate::explorer::DraggedFiles::from_list(view.downgrade(), 1);
+    view.update(cx, |_, cx| {
+        assert!(
+            crate::explorer::FileDrag::files(&dragged, cx).is_none(),
+            "an archive entry is not a file inside Arke"
+        );
+    });
+    cx.simulate_mouse_move(
+        point(px(-20.), start.y),
+        Some(MouseButton::Left),
+        Modifiers::none(),
+    );
+    wait_shell_in(cx, "drag out", || !shell.dragged_out.lock().is_empty());
+    let paths = shell.dragged_out.lock().last().cloned().expect("paths");
+    assert_eq!(paths.len(), 1);
+    assert_eq!(paths[0].file_name().unwrap(), "top.txt");
+    assert!(
+        paths[0].starts_with(std::env::temp_dir().join("Arke").join("drag")),
+        "extracted to the temp folder: {}",
+        paths[0].display()
+    );
+    assert_eq!(std::fs::read(&paths[0]).unwrap(), b"top");
+    let _ = std::fs::remove_dir_all(paths[0].parent().unwrap());
+}

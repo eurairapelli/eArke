@@ -107,6 +107,74 @@ pub(super) struct ArchiveTarget {
     path: PathBuf,
 }
 
+/// Entries to extract out of an archive: every file to write, every folder to make, and the
+/// top-level entries as they are named.
+pub(super) struct ExtractPlan {
+    /// Archive path → where it goes under the destination, and whether it is a folder.
+    pub(super) wanted: BTreeMap<String, (PathBuf, bool)>,
+    /// The top-level entries: their names, where they go, and whether each is a folder.
+    pub(super) top: Vec<(String, PathBuf, bool)>,
+}
+
+/// The real files a drag out of an archive carries: its entries extracted to a temp folder.
+pub(super) struct StagedDrag {
+    /// The top-level paths under the temp folder.
+    pub(super) paths: Vec<PathBuf>,
+    /// Each top-level path with whether it is a folder.
+    pub(super) items: Vec<(PathBuf, bool)>,
+    /// The temp folder, to remove when the drag ended before the files were needed.
+    pub(super) root: PathBuf,
+}
+
+/// Extracts `plan`'s entries to a new folder under the temp folder, for a drag out (#515):
+/// other programs take real paths, not names inside an archive. Background thread; the error is
+/// what to tell the person.
+pub(super) fn stage_drag(
+    fs: &dyn arke_core::Fs,
+    kind: ArchiveKind,
+    file: &Path,
+    plan: &ExtractPlan,
+    decode: &dyn Fn(&[u8]) -> String,
+) -> Result<StagedDrag, String> {
+    let root = std::env::temp_dir().join("Arke").join("drag").join(format!(
+        "{}-{}",
+        std::process::id(),
+        NEXT_TEMP.fetch_add(1, Ordering::Relaxed)
+    ));
+    if let Err(source) = std::fs::create_dir_all(&root) {
+        let error = ArchiveError::Create { path: root, source };
+        return Err(error.to_string());
+    }
+    let mut done: HashSet<PathBuf> = HashSet::new();
+    for (inside, (rel, is_dir)) in &plan.wanted {
+        let dest = root.join(rel);
+        if *is_dir {
+            if let Err(source) = std::fs::create_dir_all(&dest) {
+                let error = ArchiveError::Create { path: dest, source };
+                return Err(error.to_string());
+            }
+            continue;
+        }
+        if !done.insert(dest.clone()) {
+            continue;
+        }
+        match extract_one(fs, kind, file, inside, &dest, decode) {
+            Ok(true) => {}
+            Ok(false) => {
+                return Err(t!("archive.entry_missing", name = inside).into_owned());
+            }
+            Err(error) => return Err(error.to_string()),
+        }
+    }
+    let items: Vec<(PathBuf, bool)> = plan
+        .top
+        .iter()
+        .map(|(_, rel, is_dir)| (root.join(rel), *is_dir))
+        .collect();
+    let paths = items.iter().map(|(path, _)| path.clone()).collect();
+    Ok(StagedDrag { paths, items, root })
+}
+
 impl Explorer {
     /// Opens `file`'s contents in this tab as a read-only folder. A folder that merely ends in
     /// `.zip` is never taken for an archive: only a file opened here gets this far.
@@ -325,27 +393,14 @@ impl Explorer {
         });
     }
 
-    /// Copies (or cuts) the selected entries out of the archive: they are extracted to the temp
-    /// folder first, then put on the clipboard as real files, so any program can paste them.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "builds the extraction plan, extracts, then fills the clipboard"
-    )]
-    pub(super) fn copy_archive_entries(&self, cut: bool, cx: &mut Context<Self>) {
-        let Some(archive) = self.archive.as_ref() else {
-            return;
-        };
-        let selected = self.selected_targets();
-        if selected.is_empty() {
-            return;
-        }
-        let listing = Arc::clone(&archive.listing);
-        // The archive path of each selected item, with where it goes under the temp root and
-        // whether it is a folder.
-        let view = self.view();
-        let mut wanted: BTreeMap<String, (PathBuf, bool)> = BTreeMap::new();
-        let mut top: Vec<String> = Vec::new();
-        for (path, name) in &selected {
+    /// The plan for extracting `selected` (paths inside the open archive, each with whether it
+    /// is a folder) to a folder outside it: every file to write, every folder to make, and the
+    /// top-level entries. `None` when the selection holds nothing of the archive.
+    pub(super) fn archive_extract_plan(&self, selected: &[(PathBuf, bool)]) -> Option<ExtractPlan> {
+        let archive = self.archive.as_ref()?;
+        let mut wanted = BTreeMap::new();
+        let mut top = Vec::new();
+        for (path, is_dir) in selected {
             let Some(rest) = path.strip_prefix(&archive.file).ok() else {
                 continue;
             };
@@ -365,20 +420,21 @@ impl Explorer {
                 .filter(|part| !part.is_empty())
                 .collect::<Vec<_>>()
                 .join("/");
-            let is_dir = view.as_ref().is_some_and(|entries| {
-                entries
-                    .iter()
-                    .find(|entry| entry.name == *name)
-                    .is_some_and(Entry::is_dir_like)
-            });
-            let Some(top_rel) = safe_relative(name) else {
+            let Some(name) = path
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+            else {
                 continue;
             };
-            top.push(name.to_string());
-            if is_dir {
+            let Some(top_rel) = safe_relative(&name) else {
+                continue;
+            };
+            top.push((name, top_rel.clone(), *is_dir));
+            if *is_dir {
                 let prefix = format!("{inside}/");
                 wanted.insert(inside, (top_rel.clone(), true));
-                for item in listing
+                for item in archive
+                    .listing
                     .items
                     .iter()
                     .filter(|item| item.path.starts_with(&prefix))
@@ -395,9 +451,32 @@ impl Explorer {
                 wanted.insert(inside, (top_rel, false));
             }
         }
-        if wanted.is_empty() {
+        (!wanted.is_empty()).then_some(ExtractPlan { wanted, top })
+    }
+
+    /// Copies (or cuts) the selected entries out of the archive: they are extracted to the temp
+    /// folder first, then put on the clipboard as real files, so any program can paste them.
+    pub(super) fn copy_archive_entries(&self, cut: bool, cx: &mut Context<Self>) {
+        let Some(archive) = self.archive.as_ref() else {
             return;
-        }
+        };
+        let view = self.view();
+        let selected: Vec<(PathBuf, bool)> = self
+            .selected_targets()
+            .into_iter()
+            .map(|(path, name)| {
+                let is_dir = view.as_ref().is_some_and(|entries| {
+                    entries
+                        .iter()
+                        .find(|entry| entry.name == name)
+                        .is_some_and(Entry::is_dir_like)
+                });
+                (path, is_dir)
+            })
+            .collect();
+        let Some(ExtractPlan { wanted, top }) = self.archive_extract_plan(&selected) else {
+            return;
+        };
 
         let file = archive.file.clone();
         let kind = archive.kind;
@@ -450,13 +529,10 @@ impl Explorer {
                     }
                 }
             }
-            let paths: Vec<PathBuf> = top
-                .iter()
-                .filter_map(|name| safe_relative(name).map(|rel| root.join(rel)))
-                .collect();
+            let paths: Vec<PathBuf> = top.iter().map(|(_, rel, _)| root.join(rel)).collect();
             let names: HashSet<Arc<str>> = top
                 .iter()
-                .map(|name| Arc::<str>::from(name.as_str()))
+                .map(|(name, _, _)| Arc::<str>::from(name.as_str()))
                 .collect();
             let count = paths.len();
             let files = ClipboardFiles { paths, cut };
