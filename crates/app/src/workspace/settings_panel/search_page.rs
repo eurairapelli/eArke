@@ -8,15 +8,15 @@ use std::rc::Rc;
 use std::time::{Duration, SystemTime};
 
 use arke_core::index_service::{HOT_FOLDER_THRESHOLD, HOT_FOLDERS_MAX, IndexStatus, RootStatus};
-use gpui::{AnyElement, App, ClickEvent, Context, SharedString, div, prelude::*};
+use gpui::{AnyElement, App, ClickEvent, Context, Focusable as _, SharedString, div, prelude::*};
 use rust_i18n::t;
 
 use super::exclude_box::exclude;
 use super::rows::{
-    card, card_min_h, choice, needs, row, row_desc, row_icon, row_text, set, sub_row_with, switch,
-    text_button,
+    card, card_min_h, choice, command_field, needs, row, row_desc, row_icon, row_text, set,
+    sub_row_with, switch, text_button,
 };
-use super::{Page, SettingsPanel};
+use super::{Browse, Page, SettingsEvent, SettingsPanel, add_folder};
 use crate::assets::Icon;
 use crate::settings::Settings;
 use crate::theme;
@@ -683,6 +683,295 @@ fn network_row(
         .child(div().flex_none().child(button))
         .when(a11y, |d| d.child(crate::a11y::end_label_scope()))
         .into_any_element()
+}
+
+pub(super) fn content_index_enabled(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::Search,
+        t!("settings.content_index_enabled"),
+        Some(t!("settings.content_index_enabled_desc")),
+        switch("content-index-enabled", p.s.content_index_enabled, |st| {
+            st.content_index_enabled = !st.content_index_enabled;
+        }),
+    )
+}
+
+pub(super) fn content_index_status(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElement {
+    let status = crate::global_search::GlobalSearch::content_service(cx)
+        .map_or_else(Default::default, |svc| svc.status());
+    let desc = if p.s.content_index_enabled {
+        let count = t!(
+            "settings.content_index_count",
+            files = status.files,
+            trigrams = status.trigrams
+        );
+        if status.building {
+            format!("{count} · {}", t!("settings.content_index_building"))
+        } else {
+            count.into_owned()
+        }
+    } else {
+        t!("settings.index_status_off").into_owned()
+    };
+    card(
+        Icon::Search,
+        t!("settings.content_index_status"),
+        Some(Cow::Owned(desc)),
+        text_button(
+            "content-index-rebuild",
+            t!("settings.content_index_rebuild"),
+            |_, _, cx| {
+                if let Some(g) = crate::global_search::GlobalSearch::global(cx) {
+                    g.read(cx).rebuild_content();
+                }
+            },
+        ),
+    )
+}
+
+pub(super) fn content_index_paths(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElement {
+    let focused = p
+        .panel
+        .content_path_input
+        .focus_handle(cx)
+        .is_focused(p.window);
+    let add_btn = text_button(
+        "content-index-add-path",
+        t!("settings.content_index_add"),
+        cx.listener(|panel, _, _, cx| panel.add_content_path(cx)),
+    );
+    let header = card(
+        Icon::Folder,
+        t!("settings.content_index_paths"),
+        None,
+        div()
+            .flex()
+            .items_center()
+            .gap(theme::s_8())
+            .child(command_field((&p.panel.content_path_input, focused)))
+            .child(add_btn)
+            .child(browse_folder(
+                "content-index-browse-path",
+                Browse::ContentFolder,
+                cx,
+            ))
+            .into_any_element(),
+    );
+    let mut rows = vec![header];
+    for (ix, folder) in p.s.content_index_paths.iter().enumerate() {
+        let target = folder.clone();
+        rows.push(network_row(
+            ("content-index-remove-path", ix),
+            Icon::Folder,
+            folder,
+            None,
+            false,
+            t!("settings.content_index_remove").into_owned(),
+            move |st| {
+                st.content_index_paths
+                    .retain(|p| !arke_core::path::same(p, &target));
+            },
+        ));
+    }
+    div().flex().flex_col().children(rows).into_any_element()
+}
+
+pub(super) fn content_index_excluded(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElement {
+    let focused = p
+        .panel
+        .content_exclude_input
+        .focus_handle(cx)
+        .is_focused(p.window);
+    let add_btn = text_button(
+        "content-index-add-excluded",
+        t!("settings.content_index_add"),
+        cx.listener(|panel, _, _, cx| panel.add_content_excluded(cx)),
+    );
+    let header = card(
+        Icon::Folder,
+        t!("settings.content_index_excluded"),
+        None,
+        div()
+            .flex()
+            .items_center()
+            .gap(theme::s_8())
+            .child(command_field((&p.panel.content_exclude_input, focused)))
+            .child(add_btn)
+            .child(browse_folder(
+                "content-index-browse-excluded",
+                Browse::ContentExcluded,
+                cx,
+            ))
+            .into_any_element(),
+    );
+    let mut rows = vec![header];
+    for (ix, folder) in p.s.content_index_excluded.iter().enumerate() {
+        let target = folder.clone();
+        rows.push(network_row(
+            ("content-index-remove-excluded", ix),
+            Icon::Folder,
+            folder,
+            None,
+            true,
+            t!("settings.content_index_remove").into_owned(),
+            move |st| {
+                st.content_index_excluded
+                    .retain(|p| !arke_core::path::same(p, &target));
+            },
+        ));
+    }
+    div().flex().flex_col().children(rows).into_any_element()
+}
+
+pub(super) fn content_index_extensions(
+    p: &Page<'_>,
+    cx: &mut Context<SettingsPanel>,
+) -> AnyElement {
+    let focused = p
+        .panel
+        .content_ext_input
+        .focus_handle(cx)
+        .is_focused(p.window);
+    let apply_btn = text_button(
+        "content-index-apply-ext",
+        t!("settings.content_index_apply"),
+        cx.listener(|panel, _, _, cx| panel.apply_content_extensions(cx)),
+    );
+    let defaults_btn = text_button(
+        "content-index-default-ext",
+        t!("settings.content_index_defaults"),
+        cx.listener(|panel, _, _, cx| {
+            let defaults: Vec<String> = arke_core::content_index::DEFAULT_CONTENT_EXTENSIONS
+                .iter()
+                .map(|s| (*s).to_string())
+                .collect();
+            let text = defaults.join(", ");
+            panel.content_ext_input.update(cx, |input, cx| {
+                input.set_text(text, cx);
+            });
+            set(cx, move |st| st.content_index_extensions = defaults);
+        }),
+    );
+    let header = card(
+        Icon::Search,
+        t!("settings.content_index_extensions"),
+        Some(t!("settings.content_index_extensions_desc")),
+        div()
+            .flex()
+            .items_center()
+            .gap(theme::s_8())
+            .child(command_field((&p.panel.content_ext_input, focused)))
+            .child(apply_btn)
+            .child(defaults_btn)
+            .into_any_element(),
+    );
+    if p.s.content_index_extensions.is_empty() {
+        return header;
+    }
+    let chips: Vec<AnyElement> = p
+        .s
+        .content_index_extensions
+        .iter()
+        .enumerate()
+        .map(|(ix, ext)| {
+            let target = ext.clone();
+            let label = format!(".{ext} ×");
+            text_button(
+                match ix {
+                    0 => "content-ext-chip-0",
+                    1 => "content-ext-chip-1",
+                    2 => "content-ext-chip-2",
+                    3 => "content-ext-chip-3",
+                    4 => "content-ext-chip-4",
+                    5 => "content-ext-chip-5",
+                    6 => "content-ext-chip-6",
+                    7 => "content-ext-chip-7",
+                    _ => "content-ext-chip-n",
+                },
+                label,
+                cx.listener(move |panel, _, _, cx| {
+                    let value = target.clone();
+                    set(cx, move |st| {
+                        st.content_index_extensions.retain(|e| e != &value);
+                    });
+                    let joined = crate::settings::SettingsStore::global(cx)
+                        .read(cx)
+                        .settings
+                        .content_index_extensions
+                        .join(", ");
+                    panel
+                        .content_ext_input
+                        .update(cx, |input, cx| input.set_text(joined, cx));
+                }),
+            )
+        })
+        .collect();
+    div()
+        .flex()
+        .flex_col()
+        .child(header)
+        .child(
+            div()
+                .px(theme::s_16())
+                .pb(theme::s_12())
+                .flex()
+                .flex_wrap()
+                .gap(theme::s_8())
+                .children(chips),
+        )
+        .into_any_element()
+}
+
+fn browse_folder(
+    id: &'static str,
+    what: Browse,
+    cx: &mut Context<SettingsPanel>,
+) -> impl IntoElement {
+    text_button(
+        id,
+        t!("settings.browse"),
+        cx.listener(move |_, _, _, cx| cx.emit(SettingsEvent::Browse(what))),
+    )
+}
+
+impl SettingsPanel {
+    pub(super) fn add_content_path(&mut self, cx: &mut Context<Self>) {
+        let raw = self.content_path_input.read(cx).text().trim().to_string();
+        if raw.is_empty() {
+            return;
+        }
+        let path = PathBuf::from(raw);
+        self.content_path_input
+            .update(cx, |input, cx| input.set_text(String::new(), cx));
+        set(cx, move |st| add_folder(&mut st.content_index_paths, &path));
+    }
+
+    pub(super) fn add_content_excluded(&mut self, cx: &mut Context<Self>) {
+        let raw = self
+            .content_exclude_input
+            .read(cx)
+            .text()
+            .trim()
+            .to_string();
+        if raw.is_empty() {
+            return;
+        }
+        let path = PathBuf::from(raw);
+        self.content_exclude_input
+            .update(cx, |input, cx| input.set_text(String::new(), cx));
+        set(cx, move |st| {
+            add_folder(&mut st.content_index_excluded, &path);
+        });
+    }
+
+    pub(super) fn apply_content_extensions(&mut self, cx: &mut Context<Self>) {
+        let raw = self.content_ext_input.read(cx).text().to_string();
+        let exts = arke_core::content_index::parse_extensions_input(&raw);
+        let normalized_display = exts.join(", ");
+        self.content_ext_input
+            .update(cx, |input, cx| input.set_text(normalized_display, cx));
+        set(cx, move |st| st.content_index_extensions = exts);
+    }
 }
 
 #[cfg(test)]

@@ -291,6 +291,35 @@ fn to_results(found: Found, generation: arke_core::service::Gen) -> SearchResult
     }
 }
 
+fn content_hits_to_results(
+    hits: Vec<arke_core::content_index::ContentSearchHit>,
+    generation: arke_core::service::Gen,
+) -> SearchResults {
+    let mapped: Vec<Arc<SearchHit>> = hits
+        .into_iter()
+        .map(|hit| {
+            Arc::new(SearchHit {
+                rel: Arc::from(hit.path.to_string_lossy().as_ref()),
+                entry: hit.entry,
+                snippet: Some(Arc::from(hit.snippet)),
+            })
+        })
+        .collect();
+    SearchResults {
+        generation,
+        root: PathBuf::new(),
+        matched: u32::try_from(mapped.len()).unwrap_or(u32::MAX),
+        hits: Arc::new(mapped),
+        scanned: 0,
+        errors: 0,
+        searching: false,
+        truncated: false,
+        contents: true,
+        read: 0,
+        similar: 0,
+    }
+}
+
 /// The "this PC" scope's query against the index: its serial (stale results are dropped), the
 /// task waiting for it, the index size at the last query and the watch on the index. Only this
 /// module reads or changes it; others cancel the query in flight.
@@ -589,7 +618,7 @@ impl Explorer {
                 self.panel.cursor = PanelItem::Filter(Facet::Type);
             }
             PanelItem::Contents => {
-                if self.contents_usable() {
+                if self.contents_usable(cx) {
                     self.toggle_contents(window, cx);
                 }
             }
@@ -696,6 +725,33 @@ impl Explorer {
         self.watch_global(cx);
         self.pc_query.serial += 1;
         let serial = self.pc_query.serial;
+        let has_content = iq::Query::parse(&self.query, crate::platform::sys::clock())
+            .content_needle()
+            .is_some();
+        if has_content && GlobalSearch::content_service(cx).is_some() {
+            let raw_query = self.query.clone();
+            let content_task = GlobalSearch::global(cx)
+                .and_then(|g| g.read(cx).content_search(raw_query, MAX_COMPUTER_HITS, cx));
+            if let Some(task) = content_task {
+                self.pc_query.task = Some(cx.spawn(async move |this, cx| {
+                    let found = task.await;
+                    let _ = this.update(cx, |this, cx| {
+                        if this.pc_query.serial != serial || this.active_scope() != Scope::Computer
+                        {
+                            return;
+                        }
+                        let results = this.without_gone(content_hits_to_results(
+                            found,
+                            this.search.service.current_gen(),
+                        ));
+                        let results = this.arrange_results(results);
+                        this.show_search_results(results);
+                        cx.notify();
+                    });
+                }));
+                return;
+            }
+        }
         // The index has names only: `content:` is left out (the result area says so).
         let query = iq::without_content(&self.query).trim().to_string();
         let search = GlobalSearch::global(cx).and_then(|g| {
@@ -800,11 +856,31 @@ impl Explorer {
 
     /// Placeholder for "this PC" when there's nothing to list yet (off, no text, still indexing);
     /// `None` once there are results.
-    pub(super) fn computer_placeholder(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(crate) fn computer_placeholder(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        // The content index answers `content:` by itself, with or without the name index.
+        let content = iq::has_content_term(&self.query);
+        if content && let Some(service) = GlobalSearch::content_service(cx) {
+            let found = self
+                .search
+                .results
+                .as_ref()
+                .is_some_and(|r| !r.hits.is_empty());
+            return (!found && service.is_building()).then(|| {
+                Self::empty_state(
+                    svg()
+                        .path(Icon::Drive.path())
+                        .size(theme::icon_empty())
+                        .text_color(theme::text_subtle())
+                        .into_any_element(),
+                    t!("settings.content_index_building").into_owned(),
+                    None,
+                )
+            });
+        }
         if !Self::computer_enabled(cx) {
             return Some(Self::computer_off_state(cx));
         }
-        if iq::has_content_term(&self.query) {
+        if content {
             return Some(self.no_match_state(
                 t!("scope.contents_unavailable").into_owned(),
                 Some(t!("scope.contents_unavailable_hint").into_owned()),

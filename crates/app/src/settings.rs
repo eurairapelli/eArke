@@ -893,6 +893,14 @@ pub(crate) struct Settings {
     pub(crate) search_skipped_drives: Vec<PathBuf>,
     /// Folders global search does not index. The folder itself is still found, its contents are not.
     pub(crate) search_excluded: Vec<PathBuf>,
+    /// Index file contents for selected folders and extensions (trigram index).
+    pub(crate) content_index_enabled: bool,
+    /// Folders whose file contents are indexed.
+    pub(crate) content_index_paths: Vec<PathBuf>,
+    /// Subfolders excluded from content indexing.
+    pub(crate) content_index_excluded: Vec<PathBuf>,
+    /// Extensions included in content indexing (lowercase, without leading dot).
+    pub(crate) content_index_extensions: Vec<String>,
     /// Recently opened network shares (`\\server\share`), newest first (sidebar Network section).
     pub(crate) net_places: Vec<PathBuf>,
     /// Shares the user took out of the Network list: opening one no longer puts it back.
@@ -993,6 +1001,9 @@ pub(crate) struct Settings {
     /// With `open_folders_in_arke`, Win+E and File Explorer started from the taskbar or Start
     /// (the same verb) open Arke too. Off: File Explorer started on purpose stays File Explorer.
     pub(crate) win_e_opens_arke: bool,
+    /// When `win_e_opens_arke` is on, Win+E always opens a new window (like File Explorer) even if
+    /// `single_window` is enabled for external folders.
+    pub(crate) win_e_new_window: bool,
     /// One window: folders from other programs (#11), Win+E and Arke started again open as a tab
     /// in the window used last instead of a window of their own. "Open in new window" still opens
     /// one. Before 0.7 `open_external_in_tab` (see [`Settings::migrate_single_window`]).
@@ -1208,6 +1219,13 @@ impl Default for Settings {
             search_network_excluded: Vec::new(),
             search_skipped_drives: Vec::new(),
             search_excluded: Vec::new(),
+            content_index_enabled: false,
+            content_index_paths: Vec::new(),
+            content_index_excluded: Vec::new(),
+            content_index_extensions: arke_core::content_index::DEFAULT_CONTENT_EXTENSIONS
+                .iter()
+                .map(|s| (*s).to_string())
+                .collect(),
             search_skip_build_dirs: false,
             search_history: true,
             net_places: Vec::new(),
@@ -1253,6 +1271,7 @@ impl Default for Settings {
             keep_running: true,
             open_folders_in_arke: false,
             win_e_opens_arke: false,
+            win_e_new_window: true,
             single_window: true,
             nav_scope: NavScope::AcrossTabs,
             swipe_nav: true,
@@ -2038,6 +2057,8 @@ impl Settings {
             &mut self.pinned,
             &mut self.search_skipped_drives,
             &mut self.search_excluded,
+            &mut self.content_index_paths,
+            &mut self.content_index_excluded,
         ]
         .into_iter()
         .chain(self.favorites.as_mut())

@@ -137,6 +137,7 @@ pub(super) enum GroupId {
     Scope,
     Network,
     Ranking,
+    ContentIndex,
     Menu,
     Keys,
     IntegrationNote,
@@ -281,6 +282,11 @@ pub(super) static GROUPS: &[GroupDef] = &[
         Some("settings.search_index"),
     )
     .needs(global_search_on),
+    GroupDef::boxed(
+        GroupId::ContentIndex,
+        PageId::Search,
+        Some("settings.content_index_group"),
+    ),
     GroupDef::boxed(
         GroupId::Scope,
         PageId::Search,
@@ -1136,6 +1142,45 @@ pub(super) static ROWS: &[Row] = &[
         search_page::history,
     )
     .holds(on_off!(search_history)),
+    Row::new(
+        (P::Search, G::ContentIndex, 10),
+        "content-index-enabled",
+        "settings.content_index_enabled",
+        search_page::content_index_enabled,
+    )
+    .words(&["content", "trigram", "tlpp", "prw", "prx", "ahu"])
+    .holds(on_off!(content_index_enabled)),
+    Row::new(
+        (P::Search, G::ContentIndex, 20),
+        "content-index-status",
+        "settings.content_index_status",
+        search_page::content_index_status,
+    )
+    .words(&["content", "rebuild", "trigram"]),
+    Row::new(
+        (P::Search, G::ContentIndex, 30),
+        "content-index-paths",
+        "settings.content_index_paths",
+        search_page::content_index_paths,
+    )
+    .words(&["content", "folders", "paths"])
+    .holds(Holds::UserData),
+    Row::new(
+        (P::Search, G::ContentIndex, 40),
+        "content-index-excluded",
+        "settings.content_index_excluded",
+        search_page::content_index_excluded,
+    )
+    .words(&["content", "exclude", "subfolders"])
+    .holds(Holds::UserData),
+    Row::new(
+        (P::Search, G::ContentIndex, 50),
+        "content-index-extensions",
+        "settings.content_index_extensions",
+        search_page::content_index_extensions,
+    )
+    .words(&["content", "extensions", "tlpp", "prw", "prx", "ahu"])
+    .holds(Holds::UserData),
     // Context menu and keyboard shortcuts: the user's own lists.
     Row::new(
         (P::ContextMenu, G::Menu, 5),
@@ -1187,6 +1232,15 @@ pub(super) static ROWS: &[Row] = &[
     .sub()
     .windows()
     .holds(on_off!(win_e_opens_arke)),
+    Row::new(
+        (P::Integration, G::WindowsShell, 25),
+        "win-e-new-window",
+        "settings.win_e_new_window",
+        startup::win_e_new_window,
+    )
+    .sub()
+    .windows()
+    .holds(on_off!(win_e_new_window)),
     Row::new(
         (P::Integration, G::WindowsShell, 30),
         "start-menu",

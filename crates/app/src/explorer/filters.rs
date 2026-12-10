@@ -359,10 +359,12 @@ impl Explorer {
         self.write_query(text, None, false, window, cx);
     }
 
-    /// Why Contents can't be used here: whole-PC search only knows names, and on SFTP or
-    /// WebDAV reading every file would download it.
-    fn contents_unavailable(&self) -> Option<Cow<'static, str>> {
-        if self.scope() == Scope::Computer {
+    /// Why Contents can't be used here: whole-PC search needs content indexing enabled, and on
+    /// SFTP or WebDAV reading every file would download it.
+    fn contents_unavailable(&self, cx: &gpui::App) -> Option<Cow<'static, str>> {
+        if self.scope() == Scope::Computer
+            && crate::global_search::GlobalSearch::content_service(cx).is_none()
+        {
             Some(t!("filter.contents_unavailable"))
         } else if self.on_remote() {
             Some(t!("filter.contents_remote"))
@@ -372,8 +374,8 @@ impl Explorer {
     }
 
     /// Contents can be switched now (it can always be turned off).
-    pub(crate) fn contents_usable(&self) -> bool {
-        self.contents_unavailable().is_none() || iq::has_content_term(&self.query)
+    pub(crate) fn contents_usable(&self, cx: &gpui::App) -> bool {
+        self.contents_unavailable(cx).is_none() || iq::has_content_term(&self.query)
     }
 
     /// The value a Type, Size or Date filter shows; `None` when off.
@@ -705,12 +707,24 @@ impl Explorer {
     /// "Search file contents" switch, with what it does or why it can't be used here.
     fn contents_row(&self, at: bool, cx: &mut Context<Self>) -> AnyElement {
         let on = iq::has_content_term(&self.query);
-        let usable = self.contents_usable();
+        let usable = self.contents_usable(cx);
         let label = t!("filter.contents_tip").into_owned();
         let detail = self
-            .contents_unavailable()
+            .contents_unavailable(cx)
             .unwrap_or_else(|| t!("filter.contents_desc"))
             .into_owned();
+        let configure = div()
+            .id("filter-contents-configure")
+            .mt(theme::s_4())
+            .text_size(theme::fs_12())
+            .text_color(theme::text_muted())
+            .cursor_pointer()
+            .hover(|s| s.text_color(theme::text()).underline())
+            .child(t!("filter.contents_configure").into_owned())
+            .on_click(|_: &ClickEvent, window, cx| {
+                cx.stop_propagation();
+                window.dispatch_action(Box::new(crate::workspace::OpenSettings), cx);
+            });
         div()
             .id("filter-contents")
             .a11y(gpui::Role::Switch, label.clone())
@@ -752,12 +766,13 @@ impl Explorer {
                             .text_size(theme::fs_12())
                             .text_color(theme::text_subtle())
                             .child(detail),
-                    ),
+                    )
+                    .child(configure),
             )
             // The row takes the click and tells screen readers about the switch.
             .child(crate::components::Switch::look(on, usable))
             .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                if this.contents_usable() {
+                if this.contents_usable(cx) {
                     this.panel.cursor = PanelItem::Contents;
                     this.toggle_contents(window, cx);
                 }

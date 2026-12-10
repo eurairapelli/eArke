@@ -1135,3 +1135,55 @@ fn tab_passes_the_search_panel_by(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(panel_read(cx), on, "Alt+Down goes into the panel");
 }
+
+/// `content:` on "this PC" lists what the content index found, with the name index off.
+#[gpui::test]
+fn whole_pc_content_search_uses_the_content_index(cx: &mut TestAppContext) {
+    use crate::global_search::{GlobalSearch, Roots};
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\", vec![dir("src")]);
+    fs.insert_dir(
+        r"C:\src",
+        vec![file("MATA010.tlpp", 18), file("notes.txt", 18)],
+    );
+    fs.set_content(r"C:\src\MATA010.tlpp", b"FwExecAuto(x)\n".to_vec());
+    fs.set_content(r"C:\src\notes.txt", b"FwExecAuto(x)\n".to_vec());
+    let shell = Arc::new(FakeShell::default());
+    let (ws, cx) = setup_workspace_with(cx, Arc::clone(&fs), Arc::clone(&shell), r"C:\");
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "load", loaded(r"C:\"));
+    cx.update(|_, cx| {
+        GlobalSearch::init(
+            Arc::clone(&fs) as Arc<dyn arke_core::Fs>,
+            Arc::clone(&shell) as Arc<dyn crate::shell::Shell>,
+            Roots::Fixed(vec![PathBuf::from(r"C:\")]),
+            None,
+            cx,
+        )
+    });
+    cx.update(|_, cx| {
+        crate::settings::SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(
+                |st| {
+                    st.content_index_enabled = true;
+                    st.content_index_paths = vec![PathBuf::from(r"C:\src")];
+                },
+                cx,
+            );
+        });
+    });
+    cx.run_until_parked();
+    let service = cx.update(|_, cx| GlobalSearch::content_service(cx).unwrap());
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while service.is_building() {
+        assert!(Instant::now() < deadline, "content index not built");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    cx.simulate_keystrokes("ctrl-k");
+    cx.simulate_input("content:fwexecauto");
+    wait_until_ticking(cx, &view, "content hit", |v| {
+        final_hits(v) == [r"C:\src\MATA010.tlpp"]
+    });
+    let placeholder = view.update(cx, |v, cx| v.computer_placeholder(cx).is_some());
+    assert!(!placeholder, "the results are shown");
+}

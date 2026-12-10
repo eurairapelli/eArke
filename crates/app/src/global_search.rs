@@ -23,6 +23,9 @@ use std::sync::Weak;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use arke_core::Fs;
+use arke_core::content_index::{
+    ContentIndexOptions, ContentIndexService, ContentSearchHit, normalize_extensions,
+};
 use arke_core::index::{IndexHit, ItemSink};
 use arke_core::index_query::{self as iq, NameMatch};
 use arke_core::index_service::{IndexOptions, IndexService, IndexStatus};
@@ -142,6 +145,8 @@ pub(crate) struct GlobalSearch {
     cache: Option<PathBuf>,
     enabled: bool,
     service: Option<Arc<IndexService>>,
+    content_service: Option<Arc<ContentIndexService>>,
+    content_options: ContentIndexOptions,
     pub(crate) status: IndexStatus,
     /// Whether the background service is installed (`None`: not asked yet)
     pub(crate) service_installed: Option<bool>,
@@ -197,6 +202,8 @@ impl GlobalSearch {
                 cache,
                 enabled: false,
                 service: None,
+                content_service: None,
+                content_options: ContentIndexOptions::default(),
                 status: IndexStatus::default(),
                 service_installed: None,
                 service_outdated: None,
@@ -261,6 +268,7 @@ impl GlobalSearch {
             settings.search_skipped_drives.clone(),
             settings.search_excluded.clone(),
         );
+        self.sync_content(settings);
         let want_net = if want {
             let real = matches!(self.roots, Roots::LocalDrives);
             let drives = if real {
@@ -313,6 +321,72 @@ impl GlobalSearch {
             self.start(cx);
         }
         cx.notify();
+    }
+
+    fn sync_content(&mut self, settings: &crate::settings::Settings) {
+        if !settings.content_index_enabled {
+            if let Some(service) = self.content_service.take() {
+                service.stop();
+            }
+            return;
+        }
+        let next_opts = ContentIndexOptions {
+            roots: settings.content_index_paths.clone(),
+            excluded: settings.content_index_excluded.clone(),
+            extensions: normalize_extensions(&settings.content_index_extensions),
+            skip_build_dirs: settings.search_skip_build_dirs,
+        };
+        if let Some(svc) = &self.content_service {
+            if self.content_options != next_opts {
+                self.content_options = next_opts.clone();
+                svc.update_options(next_opts);
+            }
+        } else {
+            let cache_path = self
+                .cache
+                .as_ref()
+                .and_then(|c| c.parent())
+                .map(|dir| dir.join("content-index.bin"));
+            self.content_options = next_opts.clone();
+            let svc = ContentIndexService::new(Arc::clone(&self.fs), cache_path, next_opts);
+            svc.rebuild();
+            self.content_service = Some(svc);
+        }
+    }
+
+    pub(crate) fn content_service(cx: &App) -> Option<Arc<ContentIndexService>> {
+        Self::global(cx).and_then(|g| g.read(cx).content_service.clone())
+    }
+
+    pub(crate) fn rebuild_content(&self) {
+        if let Some(svc) = &self.content_service {
+            svc.rebuild();
+        }
+    }
+
+    /// Searches the content index (`content:` queries) on a background thread.
+    pub(crate) fn content_search(
+        &self,
+        query: String,
+        limit: usize,
+        cx: &App,
+    ) -> Option<Task<Vec<ContentSearchHit>>> {
+        let svc = self.content_service.clone()?;
+        let cancel = Arc::new(AtomicBool::new(false));
+        let flag = Arc::clone(&cancel);
+        let (tx, rx) = flume::bounded(1);
+        let clock = crate::platform::sys::clock();
+        crate::explorer::spawn_thread("content-index-search", move || {
+            let parsed = iq::Query::parse(&query, clock);
+            let hits = svc
+                .search(&parsed, None, limit, flag.as_ref())
+                .unwrap_or_default();
+            let _ = tx.send(hits);
+        });
+        Some(cx.background_executor().spawn(async move {
+            let _cancel_on_drop = CancelOnDrop(cancel);
+            rx.recv_async().await.unwrap_or_default()
+        }))
     }
 
     fn start(&mut self, cx: &mut Context<Self>) {

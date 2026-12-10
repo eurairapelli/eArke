@@ -273,7 +273,13 @@ fn open_target_in(
     received: Option<Instant>,
 ) -> Option<gpui::WindowHandle<Workspace>> {
     let select: Vec<Arc<str>> = select.iter().map(|n| Arc::from(n.as_str())).collect();
-    if let Some(host) = tab_host(cx)
+    let win_e_new_window = settings::SettingsStore::global(cx)
+        .read(cx)
+        .settings
+        .win_e_new_window;
+    let skip_tab = target == Target::Home && win_e_new_window;
+    if !skip_tab
+        && let Some(host) = tab_host(cx)
         && show_in_tab(cx, host, target.clone(), select.clone(), explorer_thread)
     {
         return Some(host);
@@ -328,7 +334,11 @@ fn show_in_tab(
 /// the window used last, on what "New windows open to" says ([`fresh_tab`]); otherwise a window
 /// started like Arke itself.
 pub(crate) fn open_fresh(cx: &mut App, services: &Services, received: Instant) -> bool {
-    if let Some(host) = tab_host(cx) {
+    let win_e_new_window = settings::SettingsStore::global(cx)
+        .read(cx)
+        .settings
+        .win_e_new_window;
+    if !win_e_new_window && let Some(host) = tab_host(cx) {
         let target = {
             let s = &settings::SettingsStore::global(cx).read(cx).settings;
             fresh_tab(s.start_location, s.recent.first().cloned(), home_folder())

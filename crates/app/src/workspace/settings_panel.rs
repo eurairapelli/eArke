@@ -187,6 +187,10 @@ pub(crate) struct SettingsPanel {
     menu_rows: super::menuprefs::RowKeys,
     /// About › Updates: the download route (`update_route.rs`).
     route_input: Entity<TextInput>,
+    /// Search › Content indexing: folder path, excluded subfolder, and extensions inputs.
+    content_path_input: Entity<TextInput>,
+    content_exclude_input: Entity<TextInput>,
+    content_ext_input: Entity<TextInput>,
     /// The external copy and preview programs' command lines (`external.rs`).
     copy_input: Entity<TextInput>,
     preview_input: Entity<TextInput>,
@@ -256,6 +260,8 @@ pub(super) enum Browse {
     BackgroundImage,
     OpenWithProgram,
     ImportSettings,
+    ContentFolder,
+    ContentExcluded,
 }
 
 impl Browse {
@@ -283,13 +289,29 @@ impl Browse {
                 "*.json",
                 downloads,
             ),
+            Self::ContentFolder => (t!("settings.content_index_paths"), "".into(), "", None),
+            // A subfolder of an indexed folder: start in the first one.
+            Self::ContentExcluded => (
+                t!("settings.content_index_excluded"),
+                "".into(),
+                "",
+                s.content_index_paths.first().cloned(),
+            ),
         };
         crate::shell::PickRequest {
             title: title.into_owned(),
             filter_name: filter_name.into_owned(),
             patterns: patterns.to_owned(),
             folder,
+            folders: matches!(self, Self::ContentFolder | Self::ContentExcluded),
         }
+    }
+}
+
+/// Adds `path` to a list of folders unless it is there.
+fn add_folder(folders: &mut Vec<PathBuf>, path: &std::path::Path) {
+    if !folders.iter().any(|f| arke_core::path::same(f, path)) {
+        folders.push(path.to_path_buf());
     }
 }
 
@@ -512,6 +534,10 @@ impl Workspace {
             }),
             // Imported even if the page closed meanwhile; only its note then goes nowhere.
             Browse::ImportSettings => backup::import_settings(path, self.settings_view(), cx),
+            Browse::ContentFolder => set(cx, |s| add_folder(&mut s.content_index_paths, &path)),
+            Browse::ContentExcluded => {
+                set(cx, |s| add_folder(&mut s.content_index_excluded, &path));
+            }
         }
         cx.notify();
     }
@@ -664,6 +690,42 @@ impl SettingsPanel {
             input
         });
         subscriptions.push(cx.subscribe_in(&route_input, window, Self::on_route_input));
+        let content_path_input = cx.new(|cx| {
+            TextInput::new(t!("settings.content_index_paths_hint").to_string(), cx).key_stop()
+        });
+        subscriptions.push(cx.subscribe_in(
+            &content_path_input,
+            window,
+            |this, _, event, _, cx| {
+                if matches!(event, crate::text_input::InputEvent::Confirm) {
+                    this.add_content_path(cx);
+                }
+            },
+        ));
+        let content_exclude_input = cx.new(|cx| {
+            TextInput::new(t!("settings.content_index_excluded_hint").to_string(), cx).key_stop()
+        });
+        subscriptions.push(cx.subscribe_in(
+            &content_exclude_input,
+            window,
+            |this, _, event, _, cx| {
+                if matches!(event, crate::text_input::InputEvent::Confirm) {
+                    this.add_content_excluded(cx);
+                }
+            },
+        ));
+        let content_ext_input = cx.new(|cx| {
+            let mut input = TextInput::new("tlpp, prw, prx, ahu", cx).key_stop();
+            input.set_text(settings.content_index_extensions.join(", "), cx);
+            input
+        });
+        subscriptions.push(
+            cx.subscribe_in(&content_ext_input, window, |this, _, event, _, cx| {
+                if matches!(event, crate::text_input::InputEvent::Confirm) {
+                    this.apply_content_extensions(cx);
+                }
+            }),
+        );
         let copy_input = cx.new(|cx| {
             let mut input = TextInput::new(files::COPY_PLACEHOLDER.to_owned(), cx).key_stop();
             input.set_text(settings.external_copy.clone(), cx);
@@ -771,6 +833,9 @@ impl SettingsPanel {
             app_input,
             menu_rows: super::menuprefs::RowKeys::default(),
             route_input,
+            content_path_input,
+            content_exclude_input,
+            content_ext_input,
             copy_input,
             preview_input,
             switch_input,

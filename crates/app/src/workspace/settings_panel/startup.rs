@@ -166,6 +166,17 @@ pub(super) fn win_e(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement 
     ))
 }
 
+/// Win+E always opens a new window (like File Explorer), even in single-window mode.
+pub(super) fn win_e_new_window(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    unless_portable(sub_row_with(
+        t!("settings.win_e_new_window"),
+        Some(t!("settings.win_e_new_window_desc")),
+        switch("win-e-new-window", p.s.win_e_new_window, |st| {
+            st.win_e_new_window = !st.win_e_new_window;
+        }),
+    ))
+}
+
 /// The Start menu shortcut; not shown for an installed copy, whose installer made one.
 pub(super) fn start_menu(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
     unless_portable(card(
