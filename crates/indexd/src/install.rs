@@ -23,11 +23,10 @@ use windows::Win32::System::Services::{
     ChangeServiceConfig2W, ChangeServiceConfigW, ControlService, CreateServiceW, DeleteService,
     ENUM_SERVICE_TYPE, OpenSCManagerW, OpenServiceW, QUERY_SERVICE_CONFIGW, QueryServiceConfigW,
     QueryServiceStatus, QueryServiceStatusEx, SC_HANDLE, SC_MANAGER_CONNECT,
-    SC_MANAGER_CREATE_SERVICE, SC_STATUS_PROCESS_INFO, SERVICE_ALL_ACCESS,
+    SC_MANAGER_CREATE_SERVICE, SC_STATUS_PROCESS_INFO, SERVICE_ALL_ACCESS, SERVICE_AUTO_START,
     SERVICE_CONFIG_DESCRIPTION, SERVICE_CONFIG_REQUIRED_PRIVILEGES_INFO, SERVICE_CONTROL_STOP,
-    SERVICE_DEMAND_START, SERVICE_DESCRIPTIONW, SERVICE_ERROR_NORMAL,
-    SERVICE_REQUIRED_PRIVILEGES_INFOW, SERVICE_STATUS, SERVICE_STATUS_PROCESS, SERVICE_STOPPED,
-    SERVICE_WIN32_OWN_PROCESS, SetServiceObjectSecurity,
+    SERVICE_DESCRIPTIONW, SERVICE_ERROR_NORMAL, SERVICE_REQUIRED_PRIVILEGES_INFOW, SERVICE_STATUS,
+    SERVICE_STATUS_PROCESS, SERVICE_STOPPED, SERVICE_WIN32_OWN_PROCESS, SetServiceObjectSecurity,
 };
 use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
 use windows::Win32::UI::Shell::{FOLDERID_ProgramFiles, KNOWN_FOLDER_FLAG, SHGetKnownFolderPath};
@@ -179,6 +178,9 @@ pub(crate) enum InstallError {
         source: std::io::Error,
     },
 }
+
+/// Folder of the content indexes, beside the installed program.
+pub(crate) const CONTENT_DIR: &str = "content";
 
 /// `%ProgramFiles%\Arke\arke-indexd.exe`. The location comes from the system, not environment
 /// variables: users can change those and point a SYSTEM service at their own folder.
@@ -415,7 +417,7 @@ pub(crate) fn install(user: &str) -> Result<(), InstallError> {
                 ChangeServiceConfigW(
                     *service.0,
                     ENUM_SERVICE_TYPE(SERVICE_WIN32_OWN_PROCESS.0),
-                    SERVICE_DEMAND_START,
+                    SERVICE_AUTO_START,
                     SERVICE_ERROR_NORMAL,
                     PCWSTR(command.as_ptr()),
                     None,
@@ -439,7 +441,7 @@ pub(crate) fn install(user: &str) -> Result<(), InstallError> {
                     PCWSTR(display.as_ptr()),
                     SERVICE_ALL_ACCESS,
                     SERVICE_WIN32_OWN_PROCESS,
-                    SERVICE_DEMAND_START,
+                    SERVICE_AUTO_START,
                     SERVICE_ERROR_NORMAL,
                     PCWSTR(command.as_ptr()),
                     None,
@@ -526,6 +528,7 @@ pub(crate) fn uninstall() -> Result<(), InstallError> {
         // Remove the folder only if empty (the user may have put things there).
         if let Some(dir) = target.parent() {
             let _ = std::fs::remove_file(dir.join("indexd.log"));
+            let _ = std::fs::remove_dir_all(dir.join(CONTENT_DIR));
             let _ = std::fs::remove_dir(dir);
         }
     }

@@ -1873,7 +1873,14 @@ impl Explorer {
             return;
         };
         let Some(view) = self.view() else { return };
-        if names.iter().any(|n| view.iter().any(|e| e.name == *n)) {
+        let still_present = if names.len() <= 8 || view.len() <= 32 {
+            names.iter().any(|n| view.iter().any(|e| e.name == *n))
+        } else {
+            let pending: std::collections::HashSet<&str> =
+                names.iter().map(AsRef::as_ref).collect();
+            view.iter().any(|e| pending.contains(e.name.as_ref()))
+        };
+        if still_present {
             return; // watcher hasn't caught up yet
         }
         let ix = *ix;

@@ -182,7 +182,10 @@ fn single_window_mode_opens_what_comes_from_outside_as_tabs(cx: &mut TestAppCont
     let first = ws.update(vcx, |ws, _| ws.active_view().clone());
     wait_until(vcx, &first, "a", loaded(r"C:\a"));
     let cx = &mut vcx.cx;
-    settings(cx, |s| s.start_location = StartLocation::HomePage);
+    settings(cx, |s| {
+        s.start_location = StartLocation::HomePage;
+        s.win_e_new_window = false;
+    });
     let services = services(&fs);
     let window = workspaces(cx)[0];
 
@@ -228,6 +231,17 @@ fn single_window_mode_opens_what_comes_from_outside_as_tabs(cx: &mut TestAppCont
         3,
         "the first window keeps its tabs"
     );
+
+    // With "Win+E always opens a new window", Win+E does, and a folder still comes as a tab.
+    settings(cx, |s| s.win_e_new_window = true);
+    for (asked, expected) in [(Some(r"C:\b"), 2), (None, 3)] {
+        let handled = cx.update(|cx| {
+            crate::open_request::handle_open(cx, &services, request(asked, false), Instant::now())
+        });
+        assert!(handled);
+        cx.run_until_parked();
+        assert_eq!(workspaces(cx).len(), expected, "{asked:?}");
+    }
 }
 
 /// Single window mode off: as before, each folder from outside gets a window of its own.

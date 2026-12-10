@@ -36,6 +36,8 @@ use crate::sec::OwnedHandle;
 
 /// Timeout for connecting, including asking the system to start the service.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+/// Wait for a content search, which reads the candidate files from disk.
+const SEARCH_TIMEOUT: Duration = Duration::from_secs(120);
 /// Wait for the first listing batch. The service reads the whole MFT first, which takes a while
 /// for large volumes on spinning disks.
 const LIST_FIRST_TIMEOUT: Duration = Duration::from_secs(180);
@@ -281,17 +283,17 @@ impl Write for PipeIo<'_> {
     }
 }
 
-fn send(pipe: &OwnedHandle, req: &Request) -> io::Result<()> {
+pub(crate) fn send(pipe: &OwnedHandle, req: &Request) -> io::Result<()> {
     proto::write_frame(&mut PipeIo(pipe), &req.encode())
 }
 
-fn receive(pipe: &OwnedHandle) -> io::Result<Reply> {
+pub(crate) fn receive(pipe: &OwnedHandle) -> io::Result<Reply> {
     let frame = proto::read_frame(&mut PipeIo(pipe))?;
     Reply::decode(&frame).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "bad reply"))
 }
 
 /// Connects and checks the protocol version.
-fn session(custom: Option<&str>) -> Option<OwnedHandle> {
+pub(crate) fn session(custom: Option<&str>) -> Option<OwnedHandle> {
     let pipe = connect(custom).ok()?;
     send(&pipe, &Request::Hello { version: VERSION }).ok()?;
     match receive(&pipe).ok()? {
@@ -540,6 +542,70 @@ impl Journal for ServiceJournal {
 struct Follow {
     pipe: OwnedHandle,
     stopped: AtomicBool,
+}
+
+/// Syncs content-index settings with the installed background service.
+/// Returns `false` if the service is not installed, unreachable, or too old.
+pub fn content_sync(enabled: bool, options: arke_core::content_index::ContentIndexOptions) -> bool {
+    with_timeout(CONNECT_TIMEOUT * 2, move || {
+        let pipe = session(None)?;
+        send(&pipe, &Request::ContentSync { enabled, options }).ok()?;
+        matches!(receive(&pipe).ok()?, Reply::ContentAck).then_some(())
+    })
+    .is_some()
+}
+
+/// Triggers an incremental rebuild of the content index in the background service.
+pub fn content_rebuild() -> bool {
+    with_timeout(CONNECT_TIMEOUT * 2, move || {
+        let pipe = session(None)?;
+        send(&pipe, &Request::ContentRebuild).ok()?;
+        matches!(receive(&pipe).ok()?, Reply::ContentAck).then_some(())
+    })
+    .is_some()
+}
+
+/// Queries the current content-index status from the background service.
+pub fn content_status() -> Option<arke_core::content_index::ContentIndexStatus> {
+    with_timeout(CONNECT_TIMEOUT * 2, move || {
+        let pipe = session(None)?;
+        send(&pipe, &Request::ContentStatus).ok()?;
+        match receive(&pipe).ok()? {
+            Reply::ContentStatus(status) => Some(status),
+            _ => None,
+        }
+    })
+}
+
+/// Searches the content index hosted in the background service.
+pub fn content_search(
+    query: String,
+    scope_root: Option<std::path::PathBuf>,
+    limit: usize,
+    cancel: &AtomicBool,
+) -> Option<Vec<arke_core::content_index::ContentSearchHit>> {
+    let limit = u32::try_from(limit).unwrap_or(u32::MAX);
+    let pipe = with_timeout(CONNECT_TIMEOUT * 2, move || {
+        let pipe = session(None)?;
+        send(
+            &pipe,
+            &Request::ContentSearch {
+                query,
+                scope_root,
+                limit,
+            },
+        )
+        .ok()?;
+        Some(Arc::new(pipe))
+    })?;
+    // Cancels the read on the way out: the closed pipe tells the service to stop searching.
+    let _guard = ListGuard(Arc::clone(&pipe));
+    let mut wanted = || !cancel.load(Ordering::Relaxed);
+    let reply = with_timeout_while(SEARCH_TIMEOUT, &mut wanted, move || receive(&pipe).ok());
+    match reply.ok().flatten()? {
+        Reply::ContentHits(hits) => hits.map(|items| items.into_iter().map(Into::into).collect()),
+        _ => None,
+    }
 }
 
 /// Cancels a listing's pending read on drop (harmless once the reader has finished).

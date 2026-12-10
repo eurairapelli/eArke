@@ -40,6 +40,10 @@ pub fn perform_undoable(
 /// Runs a file operation with progress reported to `progress` instead of Windows'
 /// progress window. A copy or move Arke hasn't settled goes under the items' own names, and one
 /// whose name is taken is refused ([`SettledOp::unchecked`]); Windows shows no conflict dialog.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one routing of an operation, step by step"
+)]
 pub fn perform_tracked(
     op: &FileOp,
     owner: Option<WindowRef>,
@@ -56,7 +60,17 @@ pub fn perform_tracked(
         recycle: false,
     } = op
     {
-        return (purge::purge(paths, progress), None);
+        let started = std::time::Instant::now();
+        let outcome = purge::purge(paths, progress);
+        log::info!(
+            "delete(permanent): {} top-level items finished in {:?} ({:?})",
+            paths.len(),
+            started.elapsed(),
+            outcome
+                .as_ref()
+                .map_or_else(ToString::to_string, |o| format!("{o:?}")),
+        );
+        return (outcome, None);
     }
     // Fast Recycle Bin: what it can take goes there directly, the rest through
     // the engine below (windows/fast_recycle.rs). Items too big for their drive's bin stay where they
@@ -64,12 +78,18 @@ pub fn perform_tracked(
     let mut fast = Vec::new();
     let mut too_big = Vec::new();
     let rest;
+    let recycle_started = std::time::Instant::now();
+    let mut engine_count = 0usize;
     let op = match op {
         FileOp::Delete {
             paths,
             recycle: true,
         } => {
             use fast_recycle::Outcome;
+            use std::sync::atomic::Ordering;
+            progress
+                .work_total
+                .store(paths.len() as u64, Ordering::Relaxed);
             let mut left = Vec::new();
             let mut batch = fast_recycle::Batch::tracked(progress);
             let mut limits = fast_recycle::Limits::default();
@@ -77,33 +97,41 @@ pub fn perform_tracked(
             for path in paths {
                 // Like the engine: stop before the next item; what is in the bin stays there,
                 // and undo puts it back.
-                if progress.cancel.load(std::sync::atomic::Ordering::Relaxed) {
+                if progress.cancel.load(Ordering::Relaxed) {
                     cancelled = true;
                     break;
                 }
                 let measured = match batch.as_mut().map(|b| b.recycle(path)) {
                     Some(Outcome::Recycled(now)) => {
-                        progress
-                            .done
-                            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        progress.done.fetch_add(1, Ordering::Relaxed);
+                        progress.work_done.fetch_add(1, Ordering::Relaxed);
                         fast.extend(put_back(path, &now));
                         continue;
                     }
                     Some(Outcome::TooBig) => {
+                        progress.work_done.fetch_add(1, Ordering::Relaxed);
                         too_big.push(path.clone());
                         continue;
                     }
                     Some(Outcome::Engine { measured }) => measured,
                     None => false,
                 };
-                // Cancelled while the fast path waited for the bin to be counted (#1163): this
-                // item stays where it is too.
-                if progress.cancel.load(std::sync::atomic::Ordering::Relaxed) {
+                // Cancelled while the fast path waited for the bin to be counted or measured a
+                // folder (#1163): this item stays where it is too.
+                if progress.cancel.load(Ordering::Relaxed) {
                     cancelled = true;
                     break;
                 }
-                if !measured && limits.exceeds_bin(path) {
+                if !measured && limits.exceeds_bin_stop(path, Some(&progress.cancel)) {
+                    if progress.cancel.load(Ordering::Relaxed) {
+                        cancelled = true;
+                        break;
+                    }
+                    progress.work_done.fetch_add(1, Ordering::Relaxed);
                     too_big.push(path.clone());
+                } else if progress.cancel.load(Ordering::Relaxed) {
+                    cancelled = true;
+                    break;
                 } else {
                     left.push(path.clone());
                 }
@@ -111,6 +139,15 @@ pub fn perform_tracked(
             if let Some(batch) = batch {
                 batch.finish();
             }
+            log::info!(
+                "delete(recycle): fast pass for {} items took {:?} (fast={}, too_big={}, engine={}, cancelled={})",
+                paths.len(),
+                recycle_started.elapsed(),
+                fast.len(),
+                too_big.len(),
+                left.len(),
+                cancelled,
+            );
             if cancelled || left.is_empty() {
                 let outcome = if cancelled {
                     Ok(OpOutcome::Cancelled)
@@ -119,6 +156,7 @@ pub fn perform_tracked(
                 };
                 return (outcome, (!fast.is_empty()).then_some(Undo::PutBack(fast)));
             }
+            engine_count = left.len();
             rest = FileOp::Delete {
                 paths: left,
                 recycle: true,
@@ -128,9 +166,17 @@ pub fn perform_tracked(
         other => other,
     };
     HIDE_PROGRESS.set(true);
+    let engine_started = std::time::Instant::now();
     let (result, undo) =
         perform_recorded(op, owner, false, Some(Arc::clone(progress)), None, false);
     HIDE_PROGRESS.set(false);
+    if engine_count > 0 {
+        log::info!(
+            "delete(recycle): engine fallback for {} items finished in {:?}",
+            engine_count,
+            engine_started.elapsed(),
+        );
+    }
     (with_too_big(result, too_big), with_fast(undo, fast))
 }
 

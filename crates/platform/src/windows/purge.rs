@@ -125,18 +125,24 @@ fn millis(d: std::time::Duration) -> u64 {
 /// ([`shell_notify`](crate::windows::shell_notify)).
 pub(crate) fn purge(paths: &[PathBuf], progress: &OpProgress) -> Result<OpOutcome, PlatformError> {
     use crate::windows::shell_notify::{Change, Pending};
+    progress
+        .work_total
+        .store(paths.len() as u64, Ordering::Relaxed);
     let mut failed: Vec<(PathBuf, io::Error)> = Vec::new();
     // Told once the walk is over, or cancelled.
     let mut gone = Pending::default();
     let patience = Patience::none();
     let pace = walk::Pace::default();
+    let mut ssd_cache: Option<(PathBuf, bool)> = None;
     for path in paths {
+        let across = solid_state_cached(path, &mut ssd_cache);
         let failed_before = failed.len();
-        match remove_tree(
+        match remove_tree_with(
             &arke_core::path::verbatim(path),
             progress,
             &patience,
             &pace,
+            across,
             &mut failed,
         ) {
             Walked::Cancelled => return Ok(OpOutcome::Cancelled),
@@ -147,6 +153,7 @@ pub(crate) fn purge(paths: &[PathBuf], progress: &OpProgress) -> Result<OpOutcom
                 is_dir,
             }),
         }
+        progress.work_done.fetch_add(1, Ordering::Relaxed);
     }
     drop(gone);
     if failed.is_empty() {
@@ -437,6 +444,22 @@ enum Walked {
     },
 }
 
+fn solid_state_cached(path: &Path, cache: &mut Option<(PathBuf, bool)>) -> bool {
+    let key = path
+        .components()
+        .next()
+        .map(|c| PathBuf::from(c.as_os_str()));
+    match (key, cache.as_ref()) {
+        (Some(k), Some((cached_k, ssd))) if *cached_k == k => *ssd,
+        (Some(k), _) => {
+            let ssd = crate::windows::fast_copy::solid_state_at(path);
+            *cache = Some((k, ssd));
+            ssd
+        }
+        (None, _) => crate::windows::fast_copy::solid_state_at(path),
+    }
+}
+
 /// Deletes `path` and everything below it, a folder on several threads ([`walk`]). The waiting
 /// and the number of threads are the operation's, shared by all of its items.
 fn remove_tree(
@@ -444,6 +467,18 @@ fn remove_tree(
     progress: &OpProgress,
     patience: &Patience,
     pace: &walk::Pace,
+    failed: &mut Vec<(PathBuf, io::Error)>,
+) -> Walked {
+    let across = crate::windows::fast_copy::solid_state_at(path);
+    remove_tree_with(path, progress, patience, pace, across, failed)
+}
+
+fn remove_tree_with(
+    path: &Path,
+    progress: &OpProgress,
+    patience: &Patience,
+    pace: &walk::Pace,
+    across: bool,
     failed: &mut Vec<(PathBuf, io::Error)>,
 ) -> Walked {
     const FILE: Walked = Walked::Done { is_dir: false };
@@ -485,7 +520,6 @@ fn remove_tree(
         }
         return FILE;
     }
-    let across = crate::windows::fast_copy::solid_state_at(path);
     if walk::remove_folder(path, readonly, across, progress, patience, pace, failed) {
         return Walked::Cancelled;
     }

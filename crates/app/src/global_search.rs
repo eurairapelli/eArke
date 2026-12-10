@@ -21,10 +21,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::Weak;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
 use arke_core::Fs;
 use arke_core::content_index::{
-    ContentIndexOptions, ContentIndexService, ContentSearchHit, normalize_extensions,
+    ContentIndexOptions, ContentIndexService, ContentIndexStatus, ContentSearchHit,
+    normalize_extensions,
 };
 use arke_core::index::{IndexHit, ItemSink};
 use arke_core::index_query::{self as iq, NameMatch};
@@ -131,6 +133,10 @@ pub(crate) struct NetIndex {
     worker: Option<Task<()>>,
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent states, not one mode"
+)]
 pub(crate) struct GlobalSearch {
     /// Network locations added by the user (same order as settings)
     pub(crate) net: Vec<NetIndex>,
@@ -147,6 +153,11 @@ pub(crate) struct GlobalSearch {
     service: Option<Arc<IndexService>>,
     content_service: Option<Arc<ContentIndexService>>,
     content_options: ContentIndexOptions,
+    content_remote: bool,
+    content_remote_status: ContentIndexStatus,
+    content_remote_polled: Option<Instant>,
+    content_sync_task: Option<Task<()>>,
+    content_status_task: Option<Task<()>>,
     pub(crate) status: IndexStatus,
     /// Whether the background service is installed (`None`: not asked yet)
     pub(crate) service_installed: Option<bool>,
@@ -204,6 +215,11 @@ impl GlobalSearch {
                 service: None,
                 content_service: None,
                 content_options: ContentIndexOptions::default(),
+                content_remote: false,
+                content_remote_status: ContentIndexStatus::default(),
+                content_remote_polled: None,
+                content_sync_task: None,
+                content_status_task: None,
                 status: IndexStatus::default(),
                 service_installed: None,
                 service_outdated: None,
@@ -259,6 +275,7 @@ impl GlobalSearch {
     }
 
     fn sync(&mut self, cx: &mut Context<Self>) {
+        self.sync_content(cx);
         let settings = &SettingsStore::global(cx).read(cx).settings;
         let want = settings.global_search;
         let skip = settings.search_skip_build_dirs;
@@ -268,7 +285,6 @@ impl GlobalSearch {
             settings.search_skipped_drives.clone(),
             settings.search_excluded.clone(),
         );
-        self.sync_content(settings);
         let want_net = if want {
             let real = matches!(self.roots, Roots::LocalDrives);
             let drives = if real {
@@ -323,42 +339,181 @@ impl GlobalSearch {
         cx.notify();
     }
 
-    fn sync_content(&mut self, settings: &crate::settings::Settings) {
-        if !settings.content_index_enabled {
+    fn content_cache_path(&self) -> Option<PathBuf> {
+        self.cache
+            .as_ref()
+            .and_then(|c| c.parent())
+            .map(|dir| dir.join("content-index.bin"))
+    }
+
+    fn use_remote_content(&self) -> bool {
+        matches!(self.roots, Roots::LocalDrives)
+            && !crate::paths::is_portable()
+            && crate::platform::sys::search_service_installed()
+    }
+
+    fn sync_content(&mut self, cx: &mut Context<Self>) {
+        let (enabled, next_opts) = {
+            let s = &SettingsStore::global(cx).read(cx).settings;
+            (
+                s.content_index_enabled,
+                ContentIndexOptions {
+                    roots: s.content_index_paths.clone(),
+                    excluded: s.content_index_excluded.clone(),
+                    extensions: normalize_extensions(&s.content_index_extensions),
+                    skip_build_dirs: s.search_skip_build_dirs,
+                },
+            )
+        };
+        if !enabled {
+            self.content_sync_task = None;
+            self.content_status_task = None;
             if let Some(service) = self.content_service.take() {
                 service.stop();
             }
+            if self.content_remote {
+                self.content_remote = false;
+                self.content_remote_status = ContentIndexStatus::default();
+                crate::explorer::spawn_thread("content-index-remote-off", move || {
+                    let _ = crate::platform::sys::search_service_content_sync(false, next_opts);
+                });
+            }
             return;
         }
-        let next_opts = ContentIndexOptions {
-            roots: settings.content_index_paths.clone(),
-            excluded: settings.content_index_excluded.clone(),
-            extensions: normalize_extensions(&settings.content_index_extensions),
-            skip_build_dirs: settings.search_skip_build_dirs,
-        };
+        let cache_path = self.content_cache_path();
+        if self.use_remote_content() {
+            let need_sync = !self.content_remote || self.content_options != next_opts;
+            if !need_sync {
+                return;
+            }
+            self.content_options = next_opts.clone();
+            let (tx, rx) = flume::bounded(1);
+            let opts_for_thread = next_opts.clone();
+            crate::explorer::spawn_thread("content-index-remote-sync", move || {
+                let ok = crate::platform::sys::search_service_content_sync(true, opts_for_thread);
+                let status = if ok {
+                    crate::platform::sys::search_service_content_status()
+                } else {
+                    None
+                };
+                let _ = tx.send((ok, status));
+            });
+            let fs = Arc::clone(&self.fs);
+            self.content_sync_task = Some(cx.spawn(async move |this, cx| {
+                let Ok((ok, status)) = rx.recv_async().await else {
+                    return;
+                };
+                let _ = this.update(cx, |this, cx| {
+                    if ok {
+                        if let Some(svc) = this.content_service.take() {
+                            svc.stop();
+                        }
+                        this.content_remote = true;
+                        if let Some(status) = status {
+                            this.content_remote_status = status;
+                            this.content_remote_polled = Some(Instant::now());
+                        }
+                    } else {
+                        this.content_remote = false;
+                        this.ensure_local_content(fs, cache_path, next_opts);
+                    }
+                    cx.notify();
+                });
+            }));
+            return;
+        }
+        self.content_remote = false;
+        self.ensure_local_content(Arc::clone(&self.fs), cache_path, next_opts);
+    }
+
+    fn ensure_local_content(
+        &mut self,
+        fs: Arc<dyn Fs>,
+        cache_path: Option<PathBuf>,
+        next_opts: ContentIndexOptions,
+    ) {
         if let Some(svc) = &self.content_service {
             if self.content_options != next_opts {
-                self.content_options = next_opts.clone();
-                svc.update_options(next_opts);
+                self.content_options = next_opts;
+                svc.update_options(self.content_options.clone());
             }
         } else {
-            let cache_path = self
-                .cache
-                .as_ref()
-                .and_then(|c| c.parent())
-                .map(|dir| dir.join("content-index.bin"));
             self.content_options = next_opts.clone();
-            let svc = ContentIndexService::new(Arc::clone(&self.fs), cache_path, next_opts);
+            let svc = ContentIndexService::new(fs, cache_path, next_opts);
             svc.rebuild();
             self.content_service = Some(svc);
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn content_service(cx: &App) -> Option<Arc<ContentIndexService>> {
         Self::global(cx).and_then(|g| g.read(cx).content_service.clone())
     }
 
+    pub(crate) fn has_content_index(cx: &App) -> bool {
+        Self::global(cx).is_some_and(|g| {
+            let g = g.read(cx);
+            g.content_remote || g.content_service.is_some()
+        })
+    }
+
+    pub(crate) fn content_status(cx: &App) -> ContentIndexStatus {
+        let Some(g) = Self::global(cx) else {
+            return ContentIndexStatus::default();
+        };
+        let state = g.read(cx);
+        if state.content_remote {
+            return state.content_remote_status.clone();
+        }
+        state
+            .content_service
+            .as_ref()
+            .map_or_else(ContentIndexStatus::default, |svc| svc.status())
+    }
+
+    pub(crate) fn poll_content_status(cx: &mut App) {
+        let Some(g) = Self::global(cx) else {
+            return;
+        };
+        let stale = {
+            let state = g.read(cx);
+            state.content_remote
+                && state.content_status_task.is_none()
+                && state
+                    .content_remote_polled
+                    .is_none_or(|t| t.elapsed() >= Duration::from_secs(1))
+        };
+        if !stale {
+            return;
+        }
+        g.update(cx, |this, cx| {
+            let (tx, rx) = flume::bounded(1);
+            crate::explorer::spawn_thread("content-index-status", move || {
+                let _ = tx.send(crate::platform::sys::search_service_content_status());
+            });
+            this.content_status_task = Some(cx.spawn(async move |this, cx| {
+                let status = rx.recv_async().await.ok().flatten();
+                let _ = this.update(cx, |this, cx| {
+                    this.content_status_task = None;
+                    this.content_remote_polled = Some(Instant::now());
+                    if let Some(status) = status
+                        && this.content_remote_status != status
+                    {
+                        this.content_remote_status = status;
+                        cx.notify();
+                    }
+                });
+            }));
+        });
+    }
+
     pub(crate) fn rebuild_content(&self) {
+        if self.content_remote {
+            crate::explorer::spawn_thread("content-index-remote-rebuild", || {
+                let _ = crate::platform::sys::search_service_content_rebuild();
+            });
+            return;
+        }
         if let Some(svc) = &self.content_service {
             svc.rebuild();
         }
@@ -371,20 +526,31 @@ impl GlobalSearch {
         limit: usize,
         cx: &App,
     ) -> Option<Task<Vec<ContentSearchHit>>> {
-        let svc = self.content_service.clone()?;
+        let service = if self.content_remote {
+            None
+        } else {
+            Some(Arc::clone(self.content_service.as_ref()?))
+        };
         let cancel = Arc::new(AtomicBool::new(false));
         let flag = Arc::clone(&cancel);
+        // Made here so that dropping the task before it first runs cancels too.
+        let guard = CancelOnDrop(cancel);
         let (tx, rx) = flume::bounded(1);
         let clock = crate::platform::sys::clock();
         crate::explorer::spawn_thread("content-index-search", move || {
-            let parsed = iq::Query::parse(&query, clock);
-            let hits = svc
-                .search(&parsed, None, limit, flag.as_ref())
-                .unwrap_or_default();
-            let _ = tx.send(hits);
+            let hits = match service {
+                Some(service) => {
+                    let parsed = iq::Query::parse(&query, clock);
+                    service.search(&parsed, None, limit, &flag)
+                }
+                None => {
+                    crate::platform::sys::search_service_content_search(query, None, limit, &flag)
+                }
+            };
+            let _ = tx.send(hits.unwrap_or_default());
         });
         Some(cx.background_executor().spawn(async move {
-            let _cancel_on_drop = CancelOnDrop(cancel);
+            let _cancel_on_drop = guard;
             rx.recv_async().await.unwrap_or_default()
         }))
     }

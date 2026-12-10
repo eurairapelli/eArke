@@ -1114,35 +1114,6 @@ pub(super) static ROWS: &[Row] = &[
     )
     .words(&["live updates", "usn"]),
     Row::new(
-        (P::Search, G::Scope, 10),
-        "search-drives",
-        "settings.search_scope",
-        search_page::drives,
-    )
-    .words(&["exclude", "drives"])
-    .holds(Holds::UserData),
-    Row::new(
-        (P::Search, G::Network, 10),
-        "search-net-auto",
-        "settings.search_network_auto",
-        search_page::network_auto,
-    )
-    .holds(on_off!(search_network_auto)),
-    Row::new(
-        (P::Search, G::Network, 20),
-        "search-net-places",
-        "settings.search_network",
-        search_page::network_places,
-    )
-    .holds(Holds::UserData),
-    Row::new(
-        (P::Search, G::Ranking, 10),
-        "search-history",
-        "settings.search_history",
-        search_page::history,
-    )
-    .holds(on_off!(search_history)),
-    Row::new(
         (P::Search, G::ContentIndex, 10),
         "content-index-enabled",
         "settings.content_index_enabled",
@@ -1181,6 +1152,35 @@ pub(super) static ROWS: &[Row] = &[
     )
     .words(&["content", "extensions", "tlpp", "prw", "prx", "ahu"])
     .holds(Holds::UserData),
+    Row::new(
+        (P::Search, G::Scope, 10),
+        "search-drives",
+        "settings.search_scope",
+        search_page::drives,
+    )
+    .words(&["exclude", "drives"])
+    .holds(Holds::UserData),
+    Row::new(
+        (P::Search, G::Network, 10),
+        "search-net-auto",
+        "settings.search_network_auto",
+        search_page::network_auto,
+    )
+    .holds(on_off!(search_network_auto)),
+    Row::new(
+        (P::Search, G::Network, 20),
+        "search-net-places",
+        "settings.search_network",
+        search_page::network_places,
+    )
+    .holds(Holds::UserData),
+    Row::new(
+        (P::Search, G::Ranking, 10),
+        "search-history",
+        "settings.search_history",
+        search_page::history,
+    )
+    .holds(on_off!(search_history)),
     // Context menu and keyboard shortcuts: the user's own lists.
     Row::new(
         (P::ContextMenu, G::Menu, 5),

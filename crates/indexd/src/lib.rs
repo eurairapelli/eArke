@@ -21,6 +21,7 @@ pub mod proto;
 pub mod sec;
 
 mod changes;
+mod content;
 mod install;
 mod logger;
 mod mft;

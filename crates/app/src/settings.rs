@@ -876,6 +876,8 @@ pub(crate) struct Settings {
     pub(crate) external_preview_switch: String,
     /// Where the search box searches when Ctrl+F opens it (#513).
     pub(crate) search_default: crate::explorer::scope::Scope,
+    /// Last state of the "Search file contents" switch, restored when opening an empty search box.
+    pub(crate) search_content: bool,
     /// Ctrl+T searches the whole PC. Needs an index, off by default.
     pub(crate) global_search: bool,
     /// Global search skips build and package cache folders (`node_modules`, Rust `target`, ...).
@@ -1213,6 +1215,7 @@ impl Default for Settings {
             external_preview: String::new(),
             external_preview_switch: String::new(),
             search_default: crate::explorer::scope::Scope::default(),
+            search_content: false,
             global_search: false,
             search_network: Vec::new(),
             search_network_auto: true,
@@ -3786,6 +3789,7 @@ mod tests {
             material: Material::MicaAlt,
             hidden_sections: vec![SidebarSection::Network],
             search_default: crate::explorer::scope::Scope::default(),
+            search_content: false,
             status_chip: true,
             taskbar_pins_id: None,
             ..v0_11.clone()

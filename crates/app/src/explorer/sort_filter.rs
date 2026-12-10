@@ -515,6 +515,7 @@ impl Explorer {
             self.set_scope(wanted, cx);
         }
         self.focus_filter_input(window, cx);
+        self.apply_saved_content_search(window, cx);
     }
 
     pub(crate) fn focus_search(
@@ -525,6 +526,7 @@ impl Explorer {
     ) {
         self.set_scope(scope::Scope::Subfolders, cx);
         self.focus_filter_input(window, cx);
+        self.apply_saved_content_search(window, cx);
     }
 
     pub(crate) fn focus_computer_search(
@@ -535,6 +537,7 @@ impl Explorer {
     ) {
         self.set_scope(scope::Scope::Computer, cx);
         self.focus_filter_input(window, cx);
+        self.apply_saved_content_search(window, cx);
     }
 
     pub(super) fn toggle_search_mode(
@@ -550,6 +553,27 @@ impl Explorer {
         };
         self.set_scope(next, cx);
         self.focus_filter_input(window, cx);
+        self.apply_saved_content_search(window, cx);
+    }
+
+    /// Pre-fills `content:""` (with the caret inside the quotes) when the saved "Search file
+    /// contents" preference is on, the search box is empty, and content search is usable here.
+    pub(super) fn apply_saved_content_search(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.query.is_empty() || !self.filter_terms.is_empty() {
+            return;
+        }
+        let want =
+            SettingsStore::try_global(cx).is_some_and(|s| s.read(cx).settings.search_content);
+        if !want || !self.contents_usable(cx) {
+            return;
+        }
+        let text = arke_core::index_query::set_content_search("", true);
+        let caret = text.ends_with("\"\"").then(|| text.len() - 1);
+        self.write_query(text, caret, true, window, cx);
     }
 
     pub(super) fn focus_filter_input(&mut self, window: &mut Window, cx: &mut Context<Self>) {

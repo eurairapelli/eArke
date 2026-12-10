@@ -1,0 +1,96 @@
+name: eArke Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. earke-v0.12.3). Leave empty to use Cargo.toml version."
+        required: false
+        default: ""
+      arch:
+        description: "Target architecture"
+        type: choice
+        options: ["x64", "arm64"]
+        default: "x64"
+  push:
+    tags: ["earke-v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    env:
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: earke-release-${{ inputs.arch || 'x64' }}
+
+      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+        with:
+          tool: cargo-about
+
+      - name: Add ARM64 target
+        if: (inputs.arch || 'x64') == 'arm64'
+        run: rustup target add aarch64-pc-windows-msvc
+
+      - name: Install Inno Setup
+        uses: ./.github/actions/install-inno-setup
+
+      - name: Determine release tag
+        id: meta
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches.Groups[1].Value
+          $tag = "${{ inputs.tag }}"
+          if (-not $tag) {
+            if ("${{ github.ref_type }}" -eq "tag") {
+              $tag = "${{ github.ref_name }}"
+            } else {
+              $tag = "earke-v$version"
+            }
+          }
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Build eArke and installer
+        shell: bash
+        env:
+          ARKE_REQUIRE_SETUP: "1"
+        run: |
+          cargo xtask build stable --arch "${{ inputs.arch || 'x64' }}"
+          ls -lh dist
+
+      - name: Generate SHA256 checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem dist\*.exe | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)" | Out-File -FilePath "$($_.FullName).sha256" -Encoding ascii
+          }
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $files = Get-ChildItem dist\* | Where-Object { $_.Extension -in '.exe','.sha256','.md' } | Select-Object -ExpandProperty FullName
+          $exists = $false
+          try {
+            gh release view $tag 2>$null | Out-Null
+            if ($LASTEXITCODE -eq 0) { $exists = $true }
+          } catch {}
+          if ($exists) {
+            gh release upload $tag @files --clobber
+          } else {
+            gh release create $tag @files --title "eArke ${{ steps.meta.outputs.version }} ($tag)" --notes "Build oficial do eArke ($tag) gerado via GitHub Actions."
+          }

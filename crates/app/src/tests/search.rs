@@ -1187,3 +1187,53 @@ fn whole_pc_content_search_uses_the_content_index(cx: &mut TestAppContext) {
     let placeholder = view.update(cx, |v, cx| v.computer_placeholder(cx).is_some());
     assert!(!placeholder, "the results are shown");
 }
+
+#[gpui::test]
+fn search_content_preference_persists_and_restores(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\t", vec![file("a.txt", 10)]);
+    let (ws, cx) = setup_workspace_with(cx, fs, Arc::new(FakeShell::default()), r"C:\t");
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "load", loaded(r"C:\t"));
+
+    // Turning the switch on saves search_content = true.
+    cx.dispatch_action(FocusFilter);
+    cx.update(|window, cx| view.update(cx, |v, cx| v.toggle_contents(window, cx)));
+    let saved = cx.update(|_, cx| {
+        crate::settings::SettingsStore::global(cx)
+            .read(cx)
+            .settings
+            .search_content
+    });
+    assert!(saved, "toggle_contents(on) saves search_content = true");
+    view.update(cx, |v, _| assert_eq!(v.query, r#"content:"""#));
+
+    // Esc clears the current query without unmarking the saved preference.
+    cx.simulate_keystrokes("escape");
+    view.update(cx, |v, _| assert_eq!(v.query, ""));
+
+    // Re-opening the empty search box restores content:"" with the caret inside the quotes.
+    cx.dispatch_action(FocusFilter);
+    view.update(cx, |v, _| assert_eq!(v.query, r#"content:"""#));
+    cx.simulate_input("hello");
+    view.update(cx, |v, _| assert_eq!(v.query, r#"content:"hello""#));
+
+    // In Computer scope without content index, opening the empty search box does not force content:"".
+    cx.simulate_keystrokes("escape");
+    cx.dispatch_action(crate::explorer::FocusComputerSearch);
+    view.update(cx, |v, _| assert_eq!(v.query, ""));
+
+    // Turning the switch off saves search_content = false and stops restoring it.
+    cx.dispatch_action(FocusFilter);
+    cx.update(|window, cx| view.update(cx, |v, cx| v.toggle_contents(window, cx)));
+    let saved = cx.update(|_, cx| {
+        crate::settings::SettingsStore::global(cx)
+            .read(cx)
+            .settings
+            .search_content
+    });
+    assert!(!saved, "toggle_contents(off) saves search_content = false");
+    cx.simulate_keystrokes("escape");
+    cx.dispatch_action(FocusFilter);
+    view.update(cx, |v, _| assert_eq!(v.query, ""));
+}

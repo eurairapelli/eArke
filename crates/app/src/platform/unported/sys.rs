@@ -26,6 +26,31 @@ pub(crate) fn current_user_sid() -> Option<String> {
     None
 }
 
+pub(crate) fn search_service_content_sync(
+    _enabled: bool,
+    _options: arke_core::content_index::ContentIndexOptions,
+) -> bool {
+    false
+}
+
+pub(crate) fn search_service_content_rebuild() -> bool {
+    false
+}
+
+pub(crate) fn search_service_content_status() -> Option<arke_core::content_index::ContentIndexStatus>
+{
+    None
+}
+
+pub(crate) fn search_service_content_search(
+    _query: String,
+    _scope_root: Option<PathBuf>,
+    _limit: usize,
+    _cancel: &std::sync::atomic::AtomicBool,
+) -> Option<Vec<arke_core::content_index::ContentSearchHit>> {
+    None
+}
+
 /// The search service's journal of the drives' changes and file tables: there is no service
 /// here, so no drive has a position, and following or listing one is unsupported.
 #[derive(Default)]

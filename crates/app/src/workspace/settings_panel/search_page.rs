@@ -697,8 +697,8 @@ pub(super) fn content_index_enabled(p: &Page<'_>, _: &mut Context<SettingsPanel>
 }
 
 pub(super) fn content_index_status(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElement {
-    let status = crate::global_search::GlobalSearch::content_service(cx)
-        .map_or_else(Default::default, |svc| svc.status());
+    crate::global_search::GlobalSearch::poll_content_status(cx);
+    let status = crate::global_search::GlobalSearch::content_status(cx);
     let desc = if p.s.content_index_enabled {
         let count = t!(
             "settings.content_index_count",
@@ -868,44 +868,43 @@ pub(super) fn content_index_extensions(
     if p.s.content_index_extensions.is_empty() {
         return header;
     }
-    let chips: Vec<AnyElement> = p
-        .s
-        .content_index_extensions
-        .iter()
-        .enumerate()
-        .map(|(ix, ext)| {
-            let target = ext.clone();
-            let label = format!(".{ext} ×");
-            text_button(
-                match ix {
-                    0 => "content-ext-chip-0",
-                    1 => "content-ext-chip-1",
-                    2 => "content-ext-chip-2",
-                    3 => "content-ext-chip-3",
-                    4 => "content-ext-chip-4",
-                    5 => "content-ext-chip-5",
-                    6 => "content-ext-chip-6",
-                    7 => "content-ext-chip-7",
-                    _ => "content-ext-chip-n",
-                },
-                label,
-                cx.listener(move |panel, _, _, cx| {
-                    let value = target.clone();
-                    set(cx, move |st| {
-                        st.content_index_extensions.retain(|e| e != &value);
-                    });
-                    let joined = crate::settings::SettingsStore::global(cx)
-                        .read(cx)
-                        .settings
-                        .content_index_extensions
-                        .join(", ");
-                    panel
-                        .content_ext_input
-                        .update(cx, |input, cx| input.set_text(joined, cx));
-                }),
-            )
-        })
-        .collect();
+    let chips: Vec<AnyElement> =
+        p.s.content_index_extensions
+            .iter()
+            .enumerate()
+            .map(|(ix, ext)| {
+                let target = ext.clone();
+                let label = format!(".{ext} ×");
+                text_button(
+                    match ix {
+                        0 => "content-ext-chip-0",
+                        1 => "content-ext-chip-1",
+                        2 => "content-ext-chip-2",
+                        3 => "content-ext-chip-3",
+                        4 => "content-ext-chip-4",
+                        5 => "content-ext-chip-5",
+                        6 => "content-ext-chip-6",
+                        7 => "content-ext-chip-7",
+                        _ => "content-ext-chip-n",
+                    },
+                    label,
+                    cx.listener(move |panel, _, _, cx| {
+                        let value = target.clone();
+                        set(cx, move |st| {
+                            st.content_index_extensions.retain(|e| e != &value);
+                        });
+                        let joined = crate::settings::SettingsStore::global(cx)
+                            .read(cx)
+                            .settings
+                            .content_index_extensions
+                            .join(", ");
+                        panel
+                            .content_ext_input
+                            .update(cx, |input, cx| input.set_text(joined, cx));
+                    }),
+                )
+            })
+            .collect();
     div()
         .flex()
         .flex_col()

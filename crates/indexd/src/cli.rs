@@ -71,6 +71,7 @@ pub fn run(args: Vec<String>, prefix: Option<&'static str>) -> ExitCode {
                 pipe_name: PIPE_NAME.to_string(),
                 idle: None,
                 owner_access: false,
+                content_dir: private_content_dir(),
             };
             match service::run(config) {
                 Ok(()) => ExitCode::SUCCESS,
@@ -108,6 +109,7 @@ pub fn run(args: Vec<String>, prefix: Option<&'static str>) -> ExitCode {
                 pipe_name,
                 idle: None,
                 owner_access: true,
+                content_dir: None,
             });
             match server.run() {
                 Ok(()) => ExitCode::SUCCESS,
@@ -118,6 +120,18 @@ pub fn run(args: Vec<String>, prefix: Option<&'static str>) -> ExitCode {
         "mft" => mft_probe(&args),
         other => fail(&format!("unknown command: {other}")),
     }
+}
+
+/// The content indexes' folder beside the installed program, which only administrators can
+/// write to.
+fn private_content_dir() -> Option<std::path::PathBuf> {
+    let dir = install::install_path()?
+        .parent()?
+        .join(install::CONTENT_DIR);
+    crate::content::create_private_dir(&dir)
+        .inspect_err(|err| log::warn!("cannot create {}: {err}", dir.display()))
+        .ok()?;
+    Some(dir)
 }
 
 /// Reads the MFT once, builds the listing with Arke's rules and prints stats only (writes nothing).

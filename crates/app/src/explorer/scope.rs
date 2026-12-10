@@ -21,6 +21,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use arke_core::content_index::needle_long_enough;
 use arke_core::format::format_count;
 use arke_core::index_query as iq;
 use arke_core::index_query::Facet;
@@ -215,6 +216,8 @@ pub(super) fn panel_heading(
 
 /// Max "this PC" results (top matches by score).
 const MAX_COMPUTER_HITS: usize = 1_000;
+/// Pause in typing before a `content:` search of the whole computer starts.
+const CONTENT_DEBOUNCE: std::time::Duration = std::time::Duration::from_millis(200);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -725,34 +728,44 @@ impl Explorer {
         self.watch_global(cx);
         self.pc_query.serial += 1;
         let serial = self.pc_query.serial;
-        let has_content = iq::Query::parse(&self.query, crate::platform::sys::clock())
-            .content_needle()
-            .is_some();
-        if has_content && GlobalSearch::content_service(cx).is_some() {
-            let raw_query = self.query.clone();
-            let content_task = GlobalSearch::global(cx)
-                .and_then(|g| g.read(cx).content_search(raw_query, MAX_COMPUTER_HITS, cx));
-            if let Some(task) = content_task {
-                self.pc_query.task = Some(cx.spawn(async move |this, cx| {
-                    let found = task.await;
-                    let _ = this.update(cx, |this, cx| {
-                        if this.pc_query.serial != serial || this.active_scope() != Scope::Computer
-                        {
-                            return;
-                        }
-                        let results = this.without_gone(content_hits_to_results(
-                            found,
-                            this.search.service.current_gen(),
-                        ));
-                        let results = this.arrange_results(results);
-                        this.show_search_results(results);
-                        cx.notify();
-                    });
-                }));
+        if let Some(needle) = self.content_needle()
+            && GlobalSearch::has_content_index(cx)
+        {
+            if !needle_long_enough(&needle) {
+                self.pc_query.task = None;
+                self.search.results = None;
+                self.search.cursor = None;
+                self.reset_search_pick();
+                cx.notify();
                 return;
             }
+            self.pc_query.task = Some(cx.spawn(async move |this, cx| {
+                // Each key replaces this task, so only a pause in typing reads files.
+                cx.background_executor().timer(CONTENT_DEBOUNCE).await;
+                let Ok(Some(search)) = this.update(cx, |this, cx| {
+                    let query = this.query.clone();
+                    GlobalSearch::global(cx)
+                        .and_then(|g| g.read(cx).content_search(query, MAX_COMPUTER_HITS, cx))
+                }) else {
+                    return;
+                };
+                let found = search.await;
+                let _ = this.update(cx, |this, cx| {
+                    if this.pc_query.serial != serial || this.active_scope() != Scope::Computer {
+                        return;
+                    }
+                    let results = this.without_gone(content_hits_to_results(
+                        found,
+                        this.search.service.current_gen(),
+                    ));
+                    let results = this.arrange_results(results);
+                    this.show_search_results(results);
+                    cx.notify();
+                });
+            }));
+            return;
         }
-        // The index has names only: `content:` is left out (the result area says so).
+
         let query = iq::without_content(&self.query).trim().to_string();
         let search = GlobalSearch::global(cx).and_then(|g| {
             let g = g.read(cx);
@@ -801,11 +814,20 @@ impl Explorer {
                 return;
             }
             let count = global.read(cx).total_count();
-            if count != this.pc_query.count {
+            // The content index doesn't follow the name index: a changing count must not
+            // restart its search.
+            if count != this.pc_query.count && this.content_needle().is_none() {
                 this.run_global(cx);
             }
             cx.notify();
         }));
+    }
+
+    /// The text of the query's `content:` term, if it has one.
+    fn content_needle(&self) -> Option<String> {
+        iq::Query::parse(&self.query, crate::platform::sys::clock())
+            .content_needle()
+            .map(str::to_string)
     }
 
     fn computer_enabled(cx: &App) -> bool {
@@ -859,13 +881,29 @@ impl Explorer {
     pub(crate) fn computer_placeholder(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         // The content index answers `content:` by itself, with or without the name index.
         let content = iq::has_content_term(&self.query);
-        if content && let Some(service) = GlobalSearch::content_service(cx) {
+        if content && GlobalSearch::has_content_index(cx) {
+            if self
+                .content_needle()
+                .is_some_and(|n| !needle_long_enough(&n))
+            {
+                return Some(Self::empty_state(
+                    svg()
+                        .path(Icon::Drive.path())
+                        .size(theme::icon_empty())
+                        .text_color(theme::text_subtle())
+                        .into_any_element(),
+                    t!("scope.content_too_short").into_owned(),
+                    None,
+                ));
+            }
+            GlobalSearch::poll_content_status(cx);
+            let status = GlobalSearch::content_status(cx);
             let found = self
                 .search
                 .results
                 .as_ref()
                 .is_some_and(|r| !r.hits.is_empty());
-            return (!found && service.is_building()).then(|| {
+            return (!found && status.building).then(|| {
                 Self::empty_state(
                     svg()
                         .path(Icon::Drive.path())

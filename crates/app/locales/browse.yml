@@ -821,6 +821,17 @@ filter.contents_desc:
   ru: "Ищет текст внутри файлов, включая PDF и документы Office; вводится после content:"
   fr: "Trouve du texte dans les fichiers, PDF et documents Office compris, saisi après content:"
   ko: "content: 뒤에 입력하면 PDF와 Office 문서를 포함한 파일 안의 텍스트를 찾습니다"
+scope.content_too_short:
+  en: "Type at least 3 characters to search file contents"
+  zh-TW: "輸入至少 3 個字元即可搜尋檔案內容"
+  zh-CN: "输入至少 3 个字符即可搜索文件内容"
+  de: "Gib mindestens 3 Zeichen ein, um Dateiinhalte zu durchsuchen"
+  es: "Escribe al menos 3 caracteres para buscar en el contenido de los archivos"
+  pt-BR: "Digite pelo menos 3 caracteres para pesquisar o conteúdo dos arquivos"
+  ja: "ファイルの内容を検索するには 3 文字以上入力してください"
+  ru: "Введите не менее 3 символов для поиска по содержимому файлов"
+  fr: "Saisissez au moins 3 caractères pour chercher dans le contenu des fichiers"
+  ko: "파일 내용을 검색하려면 3자 이상 입력하세요"
 search.content_match:
   en: "Content match: %{line}"
   zh-TW: "內容符合：%{line}"

@@ -142,3 +142,70 @@ Base de comparação: `588f3303..158f9739` (**17 arquivos alterados**, `+2045` i
 - **Binário Release:** `target/release/arke.exe` (`53.527.040` bytes).
 - **Cópia Local Atualizada:** `%LOCALAPPDATA%\Programs\Arke\arke.exe` (`53.527.040` bytes).
 - **Instalador Inno Setup 7:** `dist/arke-0.12.3-setup.exe` (`15.657.143` bytes).
+
+---
+
+## 11. Evolução: Índice de Conteúdo no Serviço (`arke-indexd`) e Auto-Start
+
+Para evitar reconstruir o índice de trigramas a cada abertura do app e mantê-lo residente mesmo com o app fechado, o `ContentIndexService` passou a ser hospedado diretamente no serviço de background **`arke-indexd`** (com *fallback* automático para execução local no processo do app caso o serviço não esteja instalado ou seja incompatível).
+
+- **Inicialização automática (`install.rs`):** O serviço Windows do `arke-indexd` passou de `SERVICE_DEMAND_START` para **`SERVICE_AUTO_START`** (`CreateServiceW` e `ChangeServiceConfigW`), subindo automaticamente com o sistema.
+- **Persistência e residência (`server.rs`):**
+  - Ao iniciar com modo *idle* habilitado, o servidor carrega `%ProgramData%\Arke\content-index.cfg` (`load_content_config`) e já inicia o `ContentIndexService` com `rebuild()`.
+  - Quando há índice de conteúdo ativo (`server.content`), o loop de ociosidade não encerra o serviço por *idle*, mantendo o índice quente em memória.
+  - `Server::stop()` encerra de forma limpa o `ContentIndexService` hospedado.
+- **Protocolo IPC via Named Pipe (`proto.rs`, `client.rs`):**
+  - Novos comandos `Request::ContentSync`, `Request::ContentRebuild`, `Request::ContentStatus` e `Request::ContentSearch`.
+  - Novas respostas `Reply::ContentAck`, `Reply::ContentStatus(ContentIndexStatus)` e `Reply::ContentHits(Option<Vec<WireContentHit>>)`.
+- **Integração no App (`global_search.rs`, `platform/sys.rs`, `scope.rs`, `filters.rs`, `search_page.rs`):**
+  - `GlobalSearch` detecta `use_remote_content()` (`Roots::LocalDrives`, não-portable e serviço instalado) e sincroniza as configurações via `search_service_content_sync`, consultando status (`poll_content_status`) e executando buscas (`search_service_content_search`) no serviço.
+  - Se o serviço não responder (ex.: versão antiga), faz *fallback* transparente para o `ContentIndexService` local em memória.
+
+---
+
+## 12. Cancelamento, Progresso e Otimizações de Exclusão/Lixeira
+
+Melhorias na responsividade de exclusão de arquivos no Windows e na atualização da lista no Explorer:
+
+- **Cancelamento imediato na Lixeira rápida (`fast_recycle.rs`, `bin_evict.rs`, `fileops/perform.rs`):**
+  - `Evictor::evict_while` interrompe a remoção de itens antigos da Lixeira quando `stop()` retorna `true`.
+  - `tree_size_stop`, `tree_size_over_stop`, `tree_size_upto_stop` e `Limits::exceeds_bin_stop` verificam `progress.cancel` durante a travessia de diretórios e o expurgo (`Drive::add`), evitando travamentos ao cancelar.
+  - `perform_tracked` passa a registrar `work_total`/`work_done` e logs de duração para a passagem rápida e para o *fallback* da engine (`delete(recycle): fast pass ...` / `engine fallback ...`).
+- **Cache de detecção de SSD no `purge` (`purge.rs`):**
+  - `purge` atualiza `work_total`/`work_done` por item e usa `solid_state_cached` + `remove_tree_with`, evitando consultar `solid_state_at` repetidamente para arquivos da mesma unidade.
+- **Atualização de visualização após operações em lote (`explorer/ops.rs`):**
+  - Quando a lista de nomes pendentes e a visualização são grandes (`names.len() > 8 && view.len() > 32`), `still_present` usa `HashSet<&str>` em vez de busca linear aninhada, evitando custo quadrático na atualização da UI.
+
+---
+
+## 13. Seção Técnica: Alterações Incrementais sobre `158f9739` (Working Tree)
+
+Delta atual sobre `158f9739`: **16 arquivos alterados**, `+893` inserções / `-59` remoções.
+
+### Serviço de Indexação (`crates/indexd`)
+| Arquivo | Delta | Alterações Técnicas |
+| --- | --- | --- |
+| `crates/indexd/src/proto.rs` | `+303 / -?` | Adicionados `Request::{ContentSync, ContentRebuild, ContentStatus, ContentSearch}`, `Reply::{ContentAck, ContentStatus, ContentHits}`, `WireContentHit` e testes de serialização binária. |
+| `crates/indexd/src/server.rs` | `+142 / -?` | `HostedContent` em `Server`, `sync_content`, despacho dos novos `Request::Content*`, persistência em `%ProgramData%\Arke\content-index.cfg` e bloqueio de *idle shutdown* enquanto o índice de conteúdo estiver ativo. |
+| `crates/indexd/src/client.rs` | `+70` | Adicionados `content_sync`, `content_rebuild`, `content_status` e `content_search` com timeout `CONNECT_TIMEOUT * 2`. |
+| `crates/indexd/src/install.rs` | `+8 / -?` | Alterado início do serviço Windows de `SERVICE_DEMAND_START` para `SERVICE_AUTO_START` em `CreateServiceW` e `ChangeServiceConfigW`. |
+
+### Camada Core e Plataforma (`crates/core`, `crates/platform`)
+| Arquivo | Delta | Alterações Técnicas |
+| --- | --- | --- |
+| `crates/core/src/content_index.rs` | `+3 / -?` | Tornado `pub fn to_entry(&self) -> Entry` em `IndexedContentFile`. |
+| `crates/platform/src/windows/fast_recycle.rs` | `+56 / -?` | Suporte a `stop: Option<&AtomicBool>` em `tree_size_*_stop`, `Limits::exceeds_bin_stop`, `Batch::add` e `Drive::add`, além de teste unitário de cancelamento imediato. |
+| `crates/platform/src/windows/bin_evict.rs` | `+14 / -?` | Adicionado `Evictor::evict_while` com predicado `stop: &dyn Fn() -> bool`. |
+| `crates/platform/src/windows/fileops/perform.rs` | `+58 / -?` | Verificação de `progress.cancel` na passagem rápida, atualização de `work_total`/`work_done` e logs de tempo para *fast pass* e *engine fallback*. |
+| `crates/platform/src/windows/purge.rs` | `+35 / -?` | Adicionado `solid_state_cached` e `remove_tree_with`, além de progresso `work_total`/`work_done` por item. |
+
+### Camada Aplicação (`crates/app`)
+| Arquivo | Delta | Alterações Técnicas |
+| --- | --- | --- |
+| `crates/app/src/global_search.rs` | `+204 / -?` | Suporte a índice de conteúdo remoto via `arke-indexd` (`content_remote`, `content_remote_status`, `content_remote_polled`, `poll_content_status`, `has_content_index`, `content_status`) com *fallback* para `ContentIndexService` local. |
+| `crates/app/src/platform/sys.rs` | `+11 / -?` | Reexportação das funções `search_service_content_*` para Windows e não-Windows. |
+| `crates/app/src/platform/unported/sys.rs` | `+25` | Stubs `search_service_content_*` para plataformas não-Windows. |
+| `crates/app/src/explorer/scope.rs` | `+8 / -?` | `run_global` e `computer_placeholder` atualizados para usar `GlobalSearch::has_content_index`, `poll_content_status` e `content_status`. |
+| `crates/app/src/explorer/filters.rs` | `+2 / -?` | `contents_unavailable` atualizado para verificar `!GlobalSearch::has_content_index(cx)`. |
+| `crates/app/src/workspace/settings_panel/search_page.rs` | `+4 / -?` | `content_index_status` atualizado para usar `poll_content_status(cx)` e `content_status(cx)`. |
+| `crates/app/src/explorer/ops.rs` | `+9 / -?` | Uso de `HashSet<&str>` em `still_present` quando `names.len() > 8 && view.len() > 32`. |

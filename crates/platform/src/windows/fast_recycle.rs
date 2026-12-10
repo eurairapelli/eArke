@@ -173,6 +173,10 @@ impl Batch {
     }
 
     /// One item of the batch: in the bin, too big for it, or for the engine.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one item's checks, in the order they matter"
+    )]
     pub(crate) fn recycle(&mut self, path: &Path) -> Outcome {
         let Some(sid) = self
             .user
@@ -212,8 +216,9 @@ impl Batch {
             declined(|| format!("{}: reparse point", path.display()));
             return Outcome::UNMEASURED;
         }
+        let cancel = self.progress.as_deref().map(|p| &p.cancel);
         let size = if meta.is_dir() {
-            let Some(size) = tree_size(path) else {
+            let Some(size) = tree_size_stop(path, cancel) else {
                 declined(|| format!("{}: a folder inside can't be listed", path.display()));
                 return Outcome::MEASURED;
             };
@@ -285,7 +290,8 @@ impl Batch {
                 }
             }
         }
-        drive.add(&placed, size);
+        let cancel = self.progress.as_deref().map(|p| &p.cancel);
+        drive.add(&placed, size, cancel);
         self.moved.push((path.to_path_buf(), meta.is_dir()));
         #[cfg(any(test, feature = "test-support"))]
         TAKEN.fetch_add(1, Ordering::Relaxed);
@@ -369,7 +375,7 @@ impl Drive {
 
     /// The item [`place`] moved here (`size` bytes) is in the bin: counted, and if that took the
     /// bin over its maximum, older items are deleted for good until it fits.
-    fn add(&mut self, placed: &Placed, size: u64) {
+    fn add(&mut self, placed: &Placed, size: u64, stop: Option<&AtomicBool>) {
         let name = placed
             .info
             .file_name()
@@ -388,10 +394,11 @@ impl Drive {
             return;
         }
         let bin = &self.bin;
+        let should_stop = || stop.is_some_and(|s| s.load(Ordering::Relaxed));
         let evicted = self
             .evictor
             .get_or_insert_with(|| Evictor::new(tracker().candidates(bin)))
-            .evict(need, &self.mine, |c| delete_for_good(bin, c));
+            .evict_while(need, &self.mine, &should_stop, |c| delete_for_good(bin, c));
         self.used = self.used.saturating_sub(evicted.bytes);
         self.evicted.absorb(evicted);
     }
@@ -803,22 +810,45 @@ fn probe_bin(bin: &Path, read: impl Fn(&Path) -> Option<Vec<u8>>) -> Layout {
 
 /// Total size of the files below `dir`, from directory listings (no file is opened). Links are
 /// not followed. `None` if part of the tree can't be listed.
+#[cfg(test)]
 fn tree_size(dir: &Path) -> Option<u64> {
-    tree_size_upto(dir, u64::MAX)
+    tree_size_stop(dir, None)
+}
+
+fn tree_size_stop(dir: &Path, stop: Option<&AtomicBool>) -> Option<u64> {
+    tree_size_upto_stop(dir, u64::MAX, stop)
 }
 
 /// Whether the files below `dir` add up to more than `limit` bytes; stops listing as soon as they
 /// do. `None` if part of the tree (listed before that) can't be listed.
+#[cfg(test)]
 fn tree_size_over(dir: &Path, limit: u64) -> Option<bool> {
-    tree_size_upto(dir, limit).map(|total| total > limit)
+    tree_size_over_stop(dir, limit, None)
 }
 
-/// Like [`tree_size`], but stops once the total is past `limit` and returns the total so far.
+fn tree_size_over_stop(dir: &Path, limit: u64, stop: Option<&AtomicBool>) -> Option<bool> {
+    tree_size_upto_stop(dir, limit, stop).map(|total| total > limit)
+}
+
+#[cfg(test)]
 fn tree_size_upto(dir: &Path, limit: u64) -> Option<u64> {
+    tree_size_upto_stop(dir, limit, None)
+}
+
+/// Like [`tree_size`], but stops once the total is past `limit` or `stop` is set, and returns
+/// the total so far (`None` if cancelled or part of the tree can't be listed).
+fn tree_size_upto_stop(dir: &Path, limit: u64, stop: Option<&AtomicBool>) -> Option<u64> {
     let mut total = 0u64;
     let mut pending = vec![arke_core::path::verbatim(dir)];
+    let cancelled = || stop.is_some_and(|s| s.load(Ordering::Relaxed));
     while let Some(dir) = pending.pop() {
+        if cancelled() {
+            return None;
+        }
         for entry in fs::read_dir(&dir).ok()? {
+            if cancelled() {
+                return None;
+            }
             let entry = entry.ok()?;
             let meta = entry.metadata().ok()?;
             if meta.file_type().is_symlink() {
@@ -853,6 +883,14 @@ impl Limits {
     /// `path` is bigger than its drive's Recycle Bin may hold, so Windows would delete it
     /// permanently. `false` whenever that isn't known for sure (the engine and its prompt decide).
     pub(crate) fn exceeds_bin(&mut self, path: &Path) -> bool {
+        self.exceeds_bin_stop(path, None)
+    }
+
+    /// Like [`exceeds_bin`](Self::exceeds_bin), stopping early when `stop` is set.
+    pub(crate) fn exceeds_bin_stop(&mut self, path: &Path, stop: Option<&AtomicBool>) -> bool {
+        if stop.is_some_and(|s| s.load(Ordering::Relaxed)) {
+            return false;
+        }
         let Some(root) = drive_root(path) else {
             return false;
         };
@@ -872,7 +910,7 @@ impl Limits {
             return false;
         }
         if meta.is_dir() {
-            tree_size_over(path, limit) == Some(true)
+            tree_size_over_stop(path, limit, stop) == Some(true)
         } else {
             meta.len() > limit
         }
@@ -2062,6 +2100,12 @@ mod tests {
             tree_size_over(&sb.0.join("missing"), 1),
             None,
             "can't be listed"
+        );
+        let stop = AtomicBool::new(true);
+        assert_eq!(
+            tree_size_upto_stop(&sb.0, u64::MAX, Some(&stop)),
+            None,
+            "cancelled immediately"
         );
     }
 

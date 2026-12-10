@@ -14,12 +14,17 @@ pub(crate) use arke_indexd::sec::current_user_sid;
 // profile folders it lists without contents
 #[cfg(not(windows))]
 pub(crate) use super::unported::sys::{
-    SearchServiceJournal, search_service_installed, search_service_profiles, search_service_version,
+    SearchServiceJournal, search_service_content_rebuild, search_service_content_search,
+    search_service_content_status, search_service_content_sync, search_service_installed,
+    search_service_profiles, search_service_version,
 };
 #[cfg(windows)]
 pub(crate) use arke_indexd::client::{
-    ServiceJournal as SearchServiceJournal, installed as search_service_installed,
-    installed_version as search_service_version, profiles as search_service_profiles,
+    ServiceJournal as SearchServiceJournal, content_rebuild as search_service_content_rebuild,
+    content_search as search_service_content_search,
+    content_status as search_service_content_status, content_sync as search_service_content_sync,
+    installed as search_service_installed, installed_version as search_service_version,
+    profiles as search_service_profiles,
 };
 
 // Remote places: where remembered passwords go (Windows: Credential Manager), and phones and

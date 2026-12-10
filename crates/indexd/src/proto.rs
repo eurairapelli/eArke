@@ -12,6 +12,9 @@ use std::io::{self, Read, Write};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::PathBuf;
 
+use arke_core::content_index::{
+    ContentIndexOptions, ContentIndexStatus, ContentSearchHit, IndexedContentFile,
+};
 use arke_core::journal::{Change, Cursor, Listed};
 
 /// Protocol version exchanged in [`Request::Hello`] / [`Reply::Hello`]; both sides must match.
@@ -44,16 +47,85 @@ pub enum Request {
         /// Resume position (usually saved with the index).
         from: Cursor,
     },
-    /// List the whole root from the MFT: several [`Reply::Listing`] batches, then
-    /// [`Reply::ListDone`] (or [`Reply::ListFailed`]).
+    /// Ask the service to read the MFT at very low I/O priority (Arke already has an older index to show, so
+    /// the rescan can yield to whatever the user is doing). Sent as a trailing byte only
+    /// when set, so a plain request is the same bytes an older service expects.
     List {
         /// Volume root to list.
         root: PathBuf,
-        /// Read the MFT at very low I/O priority (Arke already has an older index to show, so
-        /// the rescan can yield to whatever the user is doing). Sent as a trailing byte only
-        /// when set, so a plain request is the same bytes an older service expects.
+        /// Read the MFT at very low I/O priority.
         background: bool,
     },
+    /// Sync content-index configuration with the background service, which keeps one index per
+    /// user where only it can write.
+    ContentSync {
+        /// Whether content indexing is enabled.
+        enabled: bool,
+        /// Content indexing options.
+        options: ContentIndexOptions,
+    },
+    /// Trigger an incremental rebuild of the content index.
+    ContentRebuild,
+    /// Query current content-index status.
+    ContentStatus,
+    /// Search the content index (`content:` queries).
+    ContentSearch {
+        /// Raw query string (parsed by the service).
+        query: String,
+        /// Optional scope root to restrict hits.
+        scope_root: Option<PathBuf>,
+        /// Maximum hits to return.
+        limit: u32,
+    },
+}
+
+/// Content-index search hit sent over the pipe (convertible to [`ContentSearchHit`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WireContentHit {
+    /// Full path to the matched file.
+    pub path: PathBuf,
+    /// File name.
+    pub name: String,
+    /// File size in bytes.
+    pub size: u64,
+    /// Last-modified Unix timestamp in seconds.
+    pub modified_secs: i64,
+    /// First matching line snippet.
+    pub snippet: String,
+}
+
+impl From<ContentSearchHit> for WireContentHit {
+    fn from(hit: ContentSearchHit) -> Self {
+        let modified_secs = hit
+            .entry
+            .modified
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map_or(0, |d| d.as_secs().cast_signed());
+        Self {
+            path: hit.path,
+            name: hit.entry.name.to_string(),
+            size: hit.entry.size,
+            modified_secs,
+            snippet: hit.snippet,
+        }
+    }
+}
+
+impl From<WireContentHit> for ContentSearchHit {
+    fn from(hit: WireContentHit) -> Self {
+        let entry = IndexedContentFile {
+            path: hit.path.clone(),
+            name: hit.name,
+            size: hit.size,
+            modified_secs: hit.modified_secs,
+        }
+        .to_entry();
+        Self {
+            path: hit.path,
+            entry,
+            snippet: hit.snippet,
+        }
+    }
 }
 
 /// Message from the service to Arke.
@@ -85,6 +157,12 @@ pub enum Reply {
     ListDone,
     /// Listing failed (not NTFS, read error).
     ListFailed(String),
+    /// Content-index control acknowledgement.
+    ContentAck,
+    /// Snapshot of content-index status.
+    ContentStatus(ContentIndexStatus),
+    /// Content-index search hits (`None` if no index is loaded/enabled).
+    ContentHits(Option<Vec<WireContentHit>>),
 }
 
 /// Minimum encoded size of a listing item, used to check counts before trusting them.
@@ -219,6 +297,42 @@ impl Request {
                     w.u8(1);
                 }
             }
+            Self::ContentSync { enabled, options } => {
+                // Not 4: an earlier build used it for a message naming a file to write.
+                w.u8(8);
+                w.u8(u8::from(*enabled));
+                w.u32(options.roots.len() as u32);
+                for p in &options.roots {
+                    w.path(p);
+                }
+                w.u32(options.excluded.len() as u32);
+                for p in &options.excluded {
+                    w.path(p);
+                }
+                w.u32(options.extensions.len() as u32);
+                for ext in &options.extensions {
+                    w.str(ext);
+                }
+                w.u8(u8::from(options.skip_build_dirs));
+            }
+            Self::ContentRebuild => w.u8(5),
+            Self::ContentStatus => w.u8(6),
+            Self::ContentSearch {
+                query,
+                scope_root,
+                limit,
+            } => {
+                w.u8(7);
+                w.str(query);
+                match scope_root {
+                    Some(p) => {
+                        w.u8(1);
+                        w.path(p);
+                    }
+                    None => w.u8(0),
+                }
+                w.u32(*limit);
+            }
         }
         w.0
     }
@@ -237,6 +351,59 @@ impl Request {
                 let root = r.path()?;
                 let background = !r.0.is_empty() && r.u8()? != 0;
                 Self::List { root, background }
+            }
+            8 => {
+                let enabled = r.u8()? != 0;
+                let n_roots = r.u32()? as usize;
+                if n_roots > r.0.len() / 4 {
+                    return None;
+                }
+                let mut roots = Vec::with_capacity(n_roots);
+                for _ in 0..n_roots {
+                    roots.push(r.path()?);
+                }
+                let n_excl = r.u32()? as usize;
+                if n_excl > r.0.len() / 4 {
+                    return None;
+                }
+                let mut excluded = Vec::with_capacity(n_excl);
+                for _ in 0..n_excl {
+                    excluded.push(r.path()?);
+                }
+                let n_exts = r.u32()? as usize;
+                if n_exts > r.0.len() / 2 {
+                    return None;
+                }
+                let mut extensions = Vec::with_capacity(n_exts);
+                for _ in 0..n_exts {
+                    extensions.push(r.str()?);
+                }
+                let skip_build_dirs = r.u8()? != 0;
+                Self::ContentSync {
+                    enabled,
+                    options: ContentIndexOptions {
+                        roots,
+                        excluded,
+                        extensions,
+                        skip_build_dirs,
+                    },
+                }
+            }
+            5 => Self::ContentRebuild,
+            6 => Self::ContentStatus,
+            7 => {
+                let query = r.str()?;
+                let scope_root = match r.u8()? {
+                    0 => None,
+                    1 => Some(r.path()?),
+                    _ => return None,
+                };
+                let limit = r.u32()?;
+                Self::ContentSearch {
+                    query,
+                    scope_root,
+                    limit,
+                }
             }
             _ => return None,
         };
@@ -288,6 +455,37 @@ impl Reply {
                 w.u8(8);
                 w.str(why);
             }
+            Self::ContentAck => w.u8(9),
+            Self::ContentStatus(status) => {
+                w.u8(10);
+                w.u8(u8::from(status.building));
+                w.u64(status.files as u64);
+                w.u64(status.trigrams as u64);
+                match status.last_built_secs {
+                    Some(ts) => {
+                        w.u8(1);
+                        w.i64(ts);
+                    }
+                    None => w.u8(0),
+                }
+            }
+            Self::ContentHits(hits) => {
+                w.u8(11);
+                match hits {
+                    Some(items) => {
+                        w.u8(1);
+                        w.u32(items.len() as u32);
+                        for hit in items {
+                            w.path(&hit.path);
+                            w.str(&hit.name);
+                            w.u64(hit.size);
+                            w.i64(hit.modified_secs);
+                            w.str(&hit.snippet);
+                        }
+                    }
+                    None => w.u8(0),
+                }
+            }
         }
         w.0
     }
@@ -333,6 +531,49 @@ impl Reply {
             }
             7 => Self::ListDone,
             8 => Self::ListFailed(r.str()?),
+            9 => Self::ContentAck,
+            10 => {
+                let building = r.u8()? != 0;
+                let files = usize::try_from(r.u64()?).ok()?;
+                let trigrams = usize::try_from(r.u64()?).ok()?;
+                let last_built_secs = match r.u8()? {
+                    0 => None,
+                    1 => Some(r.i64()?),
+                    _ => return None,
+                };
+                Self::ContentStatus(ContentIndexStatus {
+                    building,
+                    files,
+                    trigrams,
+                    last_built_secs,
+                })
+            }
+            11 => Self::ContentHits(match r.u8()? {
+                0 => None,
+                1 => {
+                    let n = r.u32()? as usize;
+                    if n > r.0.len() / 24 {
+                        return None;
+                    }
+                    let mut items = Vec::with_capacity(n);
+                    for _ in 0..n {
+                        let path = r.path()?;
+                        let name = r.str()?;
+                        let size = r.u64()?;
+                        let modified_secs = r.i64()?;
+                        let snippet = r.str()?;
+                        items.push(WireContentHit {
+                            path,
+                            name,
+                            size,
+                            modified_secs,
+                            snippet,
+                        });
+                    }
+                    Some(items)
+                }
+                _ => return None,
+            }),
             _ => return None,
         };
         r.end()?;
@@ -376,6 +617,7 @@ mod tests {
     use super::*;
 
     #[test]
+    #[expect(clippy::too_many_lines, reason = "one case of every message")]
     fn requests_and_replies_round_trip() {
         let cursor = Cursor {
             journal: u64::MAX - 1,
@@ -399,6 +641,29 @@ mod tests {
             Request::List {
                 root: PathBuf::from(r"D:\"),
                 background: true,
+            },
+            Request::ContentSync {
+                enabled: true,
+                options: ContentIndexOptions {
+                    roots: vec![
+                        PathBuf::from(r"E:\z-dev\advpl"),
+                        PathBuf::from(r"M:\zzFonteADVPL"),
+                    ],
+                    excluded: vec![PathBuf::from(r"E:\z-dev\advpl\tmp")],
+                    extensions: vec!["ahu".into(), "prw".into(), "prx".into(), "tlpp".into()],
+                    skip_build_dirs: true,
+                },
+            },
+            Request::ContentSync {
+                enabled: false,
+                options: ContentIndexOptions::default(),
+            },
+            Request::ContentRebuild,
+            Request::ContentStatus,
+            Request::ContentSearch {
+                query: "content:MATA010".into(),
+                scope_root: Some(PathBuf::from(r"E:\z-dev\advpl")),
+                limit: 500,
             },
         ];
         for req in requests {
@@ -450,6 +715,21 @@ mod tests {
             Reply::Listing(vec![]),
             Reply::ListDone,
             Reply::ListFailed("not NTFS".into()),
+            Reply::ContentAck,
+            Reply::ContentStatus(ContentIndexStatus {
+                building: true,
+                files: 505_989,
+                trigrams: 217_623,
+                last_built_secs: Some(1_700_000_000),
+            }),
+            Reply::ContentHits(None),
+            Reply::ContentHits(Some(vec![WireContentHit {
+                path: PathBuf::from(r"E:\z-dev\advpl\fonte.tlpp"),
+                name: "fonte.tlpp".into(),
+                size: 4096,
+                modified_secs: 1_700_000_123,
+                snippet: "User Function Teste()".into(),
+            }])),
         ];
         for reply in replies {
             assert_eq!(Reply::decode(&reply.encode()), Some(reply));

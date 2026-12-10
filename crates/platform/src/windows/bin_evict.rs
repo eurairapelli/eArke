@@ -57,14 +57,26 @@ impl Evictor {
     /// Deletes items oldest first with `delete` (true when it is gone) until `need` bytes are
     /// freed or none are left. Never one of `mine`. An item `delete` fails on is skipped, isn't
     /// counted, and the next one is tried.
+    #[cfg(test)]
     pub(crate) fn evict(
         &mut self,
         need: u64,
         mine: &HashSet<String>,
+        delete: impl FnMut(&Candidate) -> bool,
+    ) -> Evicted {
+        self.evict_while(need, mine, &|| false, delete)
+    }
+
+    /// Like [`evict`](Self::evict), stopping before the next item when `stop()` returns true.
+    pub(crate) fn evict_while(
+        &mut self,
+        need: u64,
+        mine: &HashSet<String>,
+        stop: &dyn Fn() -> bool,
         mut delete: impl FnMut(&Candidate) -> bool,
     ) -> Evicted {
         let mut out = Evicted::default();
-        while out.bytes < need {
+        while out.bytes < need && !stop() {
             let Some(c) = self.queue.get(self.next) else {
                 out.short = true;
                 break;

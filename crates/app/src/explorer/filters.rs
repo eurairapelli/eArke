@@ -341,6 +341,9 @@ impl Explorer {
 
     pub(crate) fn toggle_contents(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let on = !iq::has_content_term(&self.query);
+        if let Some(store) = crate::settings::SettingsStore::try_global(cx) {
+            store.update(cx, |s, cx| s.update(|st| st.search_content = on, cx));
+        }
         let text = iq::set_content_search(&self.query, on);
         // Empty `content:""`: put the caret between the quotes, ready to type.
         let empty = on && text.ends_with("\"\"");
@@ -363,7 +366,7 @@ impl Explorer {
     /// SFTP or WebDAV reading every file would download it.
     fn contents_unavailable(&self, cx: &gpui::App) -> Option<Cow<'static, str>> {
         if self.scope() == Scope::Computer
-            && crate::global_search::GlobalSearch::content_service(cx).is_none()
+            && !crate::global_search::GlobalSearch::has_content_index(cx)
         {
             Some(t!("filter.contents_unavailable"))
         } else if self.on_remote() {
