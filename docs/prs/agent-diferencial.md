@@ -103,3 +103,42 @@ A busca por conteúdo no escopo "Este Computador" funciona mesmo com o índice d
 - **Atualização local:** O executável instalado em `%LOCALAPPDATA%\Programs\Arke\arke.exe` é atualizado diretamente com o binário compilado.
 - **Instalador:** Gerado via Inno Setup 7 (`ISCC.exe`) a partir de `installer\arke.iss`, produzindo `dist\arke-0.12.3-setup.exe`.
 - **Versionamento:** Alterações versionadas em commits Git locais com mensagens descritivas.
+
+---
+
+## 10. Seção Técnica: Alterações Detalhadas por Arquivo
+
+Base de comparação: `588f3303..158f9739` (**17 arquivos alterados**, `+2045` inserções / `-30` remoções).
+
+### Camada Core (`crates/core`)
+| Arquivo | Delta | Alterações Técnicas |
+| --- | --- | --- |
+| `crates/core/src/content_index.rs` | `+1037` *(novo)* | Motor de índice invertido de trigramas (`ContentIndex`, `ContentIndexService`, `ContentIndexOptions`, `ContentIndexStatus`, `ContentSearchHit`). Suporte a `DEFAULT_CONTENT_EXTENSIONS` (`tlpp`, `prw`, `prx`, `ahu`), construção paralela, decodificação UTF-8 / UTF-16 / Windows-1252, interseção de *posting lists* ordenadas, verificação exata por linha via `ContentMatcher`, refresh incremental por `(caminho, tamanho, mtime)`, persistência atômica comprimida com zlib (`content-index.bin`) e 4 testes unitários. |
+| `crates/core/src/lib.rs` | `+1` | Exportação pública do módulo `pub mod content_index;`. |
+
+### Camada Plataforma (`crates/platform`)
+| Arquivo | Delta | Alterações Técnicas |
+| --- | --- | --- |
+| `crates/platform/src/types.rs` | `+2` | Adicionado campo `folders: bool` em `PickRequest` para habilitar seleção de diretórios no diálogo nativo. |
+| `crates/platform/src/windows/picker.rs` | `+24 / -?` | Uso de `FOS_PICKFOLDERS` em `IFileOpenDialog` quando `pick.folders == true`, omitindo `SetFileTypes` para diálogos de pasta. |
+
+### Camada Aplicação (`crates/app`)
+| Arquivo | Delta | Alterações Técnicas |
+| --- | --- | --- |
+| `crates/app/src/settings.rs` | `+21` | Adicionados em `Settings`: `content_index_enabled`, `content_index_paths`, `content_index_excluded`, `content_index_extensions` (padrão `tlpp, prw, prx, ahu`) e `win_e_new_window` (padrão `true`), além de normalização de drive em `migrate_to_2`. |
+| `crates/app/src/settings/read.rs` | `+5` | Inclusão das novas chaves no macro `settings!` para leitura e gravação automática em `settings.json`. |
+| `crates/app/src/global_search.rs` | `+74` | Integração de `ContentIndexService` ao `GlobalSearch` (`sync_content`, `content_service`, `content_search`, `rebuild_content`), gerenciando o ciclo de vida e o cache `content-index.bin`. |
+| `crates/app/src/open_request.rs` | `+14` | `open_target_in` (para `Target::Home`) e `open_fresh` passam a respeitar `win_e_new_window`, abrindo nova janela GPUI no mesmo processo residente em vez de aba. |
+| `crates/app/src/explorer/scope.rs` | `+82` | `run_global` consulta `ContentIndexService` quando há `content:...` no escopo "Este Computador" e converte `ContentSearchHit` para `SearchResults` com `snippet`; atualizado `contents_usable(cx)`. |
+| `crates/app/src/explorer/filters.rs` | `+35` | `contents_unavailable(cx)` e `contents_usable(cx)` liberam o switch *"Pesquisar no conteúdo dos arquivos"* em "Este Computador" quando `content_service` está ativo; `contents_row` ganha link **"Configurar pastas e extensões indexadas..."** que dispara `OpenSettings`. |
+| `crates/app/src/workspace/settings_panel.rs` | `+65` | Adicionados `Browse::ContentFolder` e `Browse::ContentExcluded` (diálogo nativo de pastas) e os inputs `content_path_input`, `content_exclude_input` e `content_ext_input` com handlers de `InputEvent::Confirm`. |
+| `crates/app/src/workspace/settings_panel/search_page.rs` | `+297` | Implementadas as views `content_index_enabled`, `content_index_status` (com botão *Reindexar agora*), `content_index_paths`, `content_index_excluded` (ambas com botão *Procurar…* + adicionar/remover) e `content_index_extensions` (com *Aplicar*, *Padrão* e chips removíveis `.ext ×`). |
+| `crates/app/src/workspace/settings_panel/startup.rs` | `+11` | Adicionado o switch `win_e_new_window` na seção de integração do shell Windows. |
+| `crates/app/src/workspace/settings_panel/registry.rs` | `+54` | Registrados `GroupId::ContentIndex` (posicionado logo após `GroupId::Index` em `PageId::Search`) e suas 5 linhas, além da linha `win-e-new-window` em `PageId::Integration`. |
+| `crates/app/locales/settings.yml` | `+196` | Traduções das novas opções nos 10 idiomas do app (`settings.content_index_*`, `settings.win_e_new_window*` e `filter.contents_configure`). |
+| `crates/app/src/tests/search.rs` | `+52` | Adicionado teste de integração pela janela cobrindo a busca por conteúdo no índice. |
+
+### Artefatos de Build e Distribuição (fora do controle de versão)
+- **Binário Release:** `target/release/arke.exe` (`53.527.040` bytes).
+- **Cópia Local Atualizada:** `%LOCALAPPDATA%\Programs\Arke\arke.exe` (`53.527.040` bytes).
+- **Instalador Inno Setup 7:** `dist/arke-0.12.3-setup.exe` (`15.657.143` bytes).
