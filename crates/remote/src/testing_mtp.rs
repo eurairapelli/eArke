@@ -380,9 +380,6 @@ mod tests {
         assert_eq!(std::fs::read(&dest).unwrap(), b"jpeg bytes");
     }
 
-        assert_eq!(names, ["ok.txt"]);
-    }
-
     /// New folders and files, renames, moves and deletes go through the same calls as on a
     /// server; a name that is taken is refused, never written over.
     #[test]

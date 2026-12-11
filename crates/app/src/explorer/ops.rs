@@ -1050,7 +1050,7 @@ impl Explorer {
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(CHANGE_NOTICE_WAIT).await;
             let _ = this.update(cx, |this, cx| {
-                let Some(model) = self.model.as_ref() else {
+                let Some(model) = this.model.as_ref() else {
                     return;
                 };
                 if model.generation == generation && model.version == version {

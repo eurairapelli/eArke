@@ -17,7 +17,7 @@ use arke_core::wide;
 use windows::Win32::Foundation::{FILETIME, HANDLE, HINSTANCE, HWND, LPARAM, SYSTEMTIME, WPARAM};
 use windows::Win32::Storage::FileSystem::{
     BY_HANDLE_FILE_INFORMATION, GetDiskFreeSpaceExW, GetDriveTypeW, GetFileInformationByHandle,
-    GetLogicalDrives, GetVolumeInformationW,
+    GetVolumeInformationW,
 };
 use windows::Win32::System::Com::{
     COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoTaskMemFree, CoUninitialize,

@@ -1,265 +1,266 @@
-﻿_version: 2
+_version: 2
 remote.no_host:
   en: "Can't find the server %{host}"
-  zh-TW: "æ‰¾ä¸åˆ°ä¼ºæœå™¨ %{host}"
-  zh-CN: "æ‰¾ä¸åˆ°æœåŠ¡å™¨ %{host}"
+  zh-TW: "找不到伺服器 %{host}"
+  zh-CN: "找不到服务器 %{host}"
   de: Der Server %{host} wurde nicht gefunden
   es: No se encuentra el servidor %{host}
-  pt-BR: NÃ£o foi possÃ­vel encontrar o servidor %{host}
-  ja: ã‚µãƒ¼ãƒãƒ¼ %{host} ãŒè¦‹ã¤ã‹ã‚Šã¾ã›ã‚“
-  ru: "ÐÐµ ÑƒÐ´Ð°ÐµÑ‚ÑÑ Ð½Ð°Ð¹Ñ‚Ð¸ ÑÐµÑ€Ð²ÐµÑ€ %{host}"
+  pt-BR: Não foi possível encontrar o servidor %{host}
+  ja: サーバー %{host} が見つかりません
+  ru: "Не удается найти сервер %{host}"
   fr: "Serveur %{host} introuvable"
-  ko: "ì„œë²„ %{host}ì„(ë¥¼) ì°¾ì„ ìˆ˜ ì—†ìŠµë‹ˆë‹¤"
+  ko: "서버 %{host}을(를) 찾을 수 없습니다"
 remote.unreachable:
   en: "Can't connect to %{host}; check the address and port"
-  zh-TW: "ç„¡æ³•é€£ç·šåˆ° %{host}ï¼Œè«‹æª¢æŸ¥ä½å€å’Œé€£æŽ¥åŸ "
-  zh-CN: "æ— æ³•è¿žæŽ¥åˆ° %{host}ï¼Œè¯·æ£€æŸ¥åœ°å€å’Œç«¯å£"
-  de: Verbindung zu %{host} nicht mÃ¶glich; Adresse und Port prÃ¼fen
-  es: No se puede conectar con %{host}; compruebe la direcciÃ³n y el puerto
-  pt-BR: NÃ£o foi possÃ­vel conectar a %{host}; verifique o endereÃ§o e a porta
-  ja: "%{host} ã«æŽ¥ç¶šã§ãã¾ã›ã‚“ã€‚ã‚¢ãƒ‰ãƒ¬ã‚¹ã¨ãƒãƒ¼ãƒˆã‚’ç¢ºèªã—ã¦ãã ã•ã„"
-  ru: "ÐÐµ ÑƒÐ´Ð°ÐµÑ‚ÑÑ Ð¿Ð¾Ð´ÐºÐ»ÑŽÑ‡Ð¸Ñ‚ÑŒÑÑ Ðº %{host}; Ð¿Ñ€Ð¾Ð²ÐµÑ€ÑŒÑ‚Ðµ Ð°Ð´Ñ€ÐµÑ Ð¸ Ð¿Ð¾Ñ€Ñ‚"
-  fr: "Impossible de se connecter Ã  %{host} ; vÃ©rifiez l'adresse et le port"
-  ko: "%{host}ì— ì—°ê²°í•  ìˆ˜ ì—†ìŠµë‹ˆë‹¤. ì£¼ì†Œì™€ í¬íŠ¸ë¥¼ í™•ì¸í•˜ì„¸ìš”"
+  zh-TW: "無法連線到 %{host}，請檢查位址和連接埠"
+  zh-CN: "无法连接到 %{host}，请检查地址和端口"
+  de: Verbindung zu %{host} nicht möglich; Adresse und Port prüfen
+  es: No se puede conectar con %{host}; compruebe la dirección y el puerto
+  pt-BR: Não foi possível conectar a %{host}; verifique o endereço e a porta
+  ja: "%{host} に接続できません。アドレスとポートを確認してください"
+  ru: "Не удается подключиться к %{host}; проверьте адрес и порт"
+  fr: "Impossible de se connecter à %{host} ; vérifiez l'adresse et le port"
+  ko: "%{host}에 연결할 수 없습니다. 주소와 포트를 확인하세요"
 remote.timeout:
   en: "The server isn't responding"
-  zh-TW: "ä¼ºæœå™¨æ²’æœ‰å›žæ‡‰"
-  zh-CN: "æœåŠ¡å™¨æ²¡æœ‰å“åº”"
+  zh-TW: "伺服器沒有回應"
+  zh-CN: "服务器没有响应"
   de: Der Server antwortet nicht
   es: El servidor no responde
-  pt-BR: O servidor nÃ£o estÃ¡ respondendo
-  ja: ã‚µãƒ¼ãƒãƒ¼ãŒå¿œç­”ã—ã¾ã›ã‚“
-  ru: "Ð¡ÐµÑ€Ð²ÐµÑ€ Ð½Ðµ Ð¾Ñ‚Ð²ÐµÑ‡Ð°ÐµÑ‚"
-  fr: "Le serveur ne rÃ©pond pas"
-  ko: "ì„œë²„ê°€ ì‘ë‹µí•˜ì§€ ì•ŠìŠµë‹ˆë‹¤"
+  pt-BR: O servidor não está respondendo
+  ja: サーバーが応答しません
+  ru: "Сервер не отвечает"
+  fr: "Le serveur ne répond pas"
+  ko: "서버가 응답하지 않습니다"
 remote.lost:
   en: The connection to the server was lost
-  zh-TW: èˆ‡ä¼ºæœå™¨çš„é€£ç·šä¸­æ–·äº†
-  zh-CN: ä¸ŽæœåŠ¡å™¨çš„è¿žæŽ¥æ–­å¼€äº†
+  zh-TW: 與伺服器的連線中斷了
+  zh-CN: 与服务器的连接断开了
   de: Die Verbindung zum Server wurde unterbrochen
-  es: Se perdiÃ³ la conexiÃ³n con el servidor
-  pt-BR: A conexÃ£o com o servidor foi perdida
-  ja: ã‚µãƒ¼ãƒãƒ¼ã¨ã®æŽ¥ç¶šãŒåˆ‡æ–­ã•ã‚Œã¾ã—ãŸ
-  ru: "ÐŸÐ¾Ð´ÐºÐ»ÑŽÑ‡ÐµÐ½Ð¸Ðµ Ðº ÑÐµÑ€Ð²ÐµÑ€Ñƒ Ð¿Ð¾Ñ‚ÐµÑ€ÑÐ½Ð¾"
-  fr: "La connexion au serveur a Ã©tÃ© perdue"
-  ko: "ì„œë²„ì™€ì˜ ì—°ê²°ì´ ëŠì–´ì¡ŒìŠµë‹ˆë‹¤"
+  es: Se perdió la conexión con el servidor
+  pt-BR: A conexão com o servidor foi perdida
+  ja: サーバーとの接続が切断されました
+  ru: "Подключение к серверу потеряно"
+  fr: "La connexion au serveur a été perdue"
+  ko: "서버와의 연결이 끊어졌습니다"
 remote.needs_login:
   en: You need to sign in to this server
-  zh-TW: éœ€è¦ç™»å…¥é€™å°ä¼ºæœå™¨
-  zh-CN: éœ€è¦ç™»å½•æ­¤æœåŠ¡å™¨
-  de: Sie mÃ¼ssen sich an diesem Server anmelden
-  es: Debe iniciar sesiÃ³n en este servidor
-  pt-BR: Ã‰ preciso entrar neste servidor
-  ja: ã“ã®ã‚µãƒ¼ãƒãƒ¼ã«ã‚µã‚¤ãƒ³ã‚¤ãƒ³ã™ã‚‹å¿…è¦ãŒã‚ã‚Šã¾ã™
-  ru: "ÐÑƒÐ¶Ð½Ð¾ Ð²Ð¾Ð¹Ñ‚Ð¸ Ð½Ð° ÑÑ‚Ð¾Ñ‚ ÑÐµÑ€Ð²ÐµÑ€"
-  fr: "Vous devez vous connecter Ã  ce serveur"
-  ko: "ì´ ì„œë²„ì— ë¡œê·¸ì¸í•´ì•¼ í•©ë‹ˆë‹¤"
+  zh-TW: 需要登入這台伺服器
+  zh-CN: 需要登录此服务器
+  de: Sie müssen sich an diesem Server anmelden
+  es: Debe iniciar sesión en este servidor
+  pt-BR: É preciso entrar neste servidor
+  ja: このサーバーにサインインする必要があります
+  ru: "Нужно войти на этот сервер"
+  fr: "Vous devez vous connecter à ce serveur"
+  ko: "이 서버에 로그인해야 합니다"
 remote.login_failed:
   en: The user name or password is incorrect
-  zh-TW: ä½¿ç”¨è€…åç¨±æˆ–å¯†ç¢¼ä¸æ­£ç¢º
-  zh-CN: ç”¨æˆ·åæˆ–å¯†ç ä¸æ­£ç¡®
+  zh-TW: 使用者名稱或密碼不正確
+  zh-CN: 用户名或密码不正确
   de: Benutzername oder Kennwort ist falsch
-  es: El nombre de usuario o la contraseÃ±a son incorrectos
-  pt-BR: O nome de usuÃ¡rio ou a senha estÃ¡ incorreto
-  ja: ãƒ¦ãƒ¼ã‚¶ãƒ¼åã¾ãŸã¯ãƒ‘ã‚¹ãƒ¯ãƒ¼ãƒ‰ãŒæ­£ã—ãã‚ã‚Šã¾ã›ã‚“
-  ru: "ÐÐµÐ²ÐµÑ€Ð½Ð¾Ðµ Ð¸Ð¼Ñ Ð¿Ð¾Ð»ÑŒÐ·Ð¾Ð²Ð°Ñ‚ÐµÐ»Ñ Ð¸Ð»Ð¸ Ð¿Ð°Ñ€Ð¾Ð»ÑŒ"
+  es: El nombre de usuario o la contraseña son incorrectos
+  pt-BR: O nome de usuário ou a senha está incorreto
+  ja: ユーザー名またはパスワードが正しくありません
+  ru: "Неверное имя пользователя или пароль"
   fr: "Le nom d'utilisateur ou le mot de passe est incorrect"
-  ko: "ì‚¬ìš©ìž ì´ë¦„ ë˜ëŠ” ì•”í˜¸ê°€ ì˜¬ë°”ë¥´ì§€ ì•ŠìŠµë‹ˆë‹¤"
+  ko: "사용자 이름 또는 암호가 올바르지 않습니다"
 remote.host_unknown:
   en: "First connection to this server. Check that its key fingerprint is %{fingerprint}"
-  zh-TW: "ç¬¬ä¸€æ¬¡é€£ç·šåˆ°é€™å°ä¼ºæœå™¨ï¼Œè«‹ç¢ºèªå®ƒçš„é‡‘é‘°æŒ‡ç´‹æ˜¯ %{fingerprint}"
-  zh-CN: "ç¬¬ä¸€æ¬¡è¿žæŽ¥åˆ°æ­¤æœåŠ¡å™¨ï¼Œè¯·ç¡®è®¤å®ƒçš„å¯†é’¥æŒ‡çº¹æ˜¯ %{fingerprint}"
-  de: Erste Verbindung mit diesem Server. PrÃ¼fen Sie, ob sein SchlÃ¼ssel-Fingerabdruck %{fingerprint} lautet
-  es: Primera conexiÃ³n a este servidor. Compruebe que la huella digital de su clave sea %{fingerprint}
-  pt-BR: Primeira conexÃ£o com este servidor. Confirme que a impressÃ£o digital da chave Ã© %{fingerprint}
-  ja: ã“ã®ã‚µãƒ¼ãƒãƒ¼ã¸ã®åˆå›žæŽ¥ç¶šã§ã™ã€‚ã‚­ãƒ¼ã®ãƒ•ã‚£ãƒ³ã‚¬ãƒ¼ãƒ—ãƒªãƒ³ãƒˆãŒ %{fingerprint} ã§ã‚ã‚‹ã“ã¨ã‚’ç¢ºèªã—ã¦ãã ã•ã„
-  ru: "ÐŸÐµÑ€Ð²Ð¾Ðµ Ð¿Ð¾Ð´ÐºÐ»ÑŽÑ‡ÐµÐ½Ð¸Ðµ Ðº ÑÑ‚Ð¾Ð¼Ñƒ ÑÐµÑ€Ð²ÐµÑ€Ñƒ. Ð£Ð±ÐµÐ´Ð¸Ñ‚ÐµÑÑŒ, Ñ‡Ñ‚Ð¾ Ð¾Ñ‚Ð¿ÐµÑ‡Ð°Ñ‚Ð¾Ðº ÐµÐ³Ð¾ ÐºÐ»ÑŽÑ‡Ð° â€” %{fingerprint}"
-  fr: "PremiÃ¨re connexion Ã  ce serveur. VÃ©rifiez que l'empreinte de sa clÃ© est %{fingerprint}"
-  ko: "ì´ ì„œë²„ì— ì²˜ìŒ ì—°ê²°í•©ë‹ˆë‹¤. í‚¤ ì§€ë¬¸ì´ %{fingerprint}ì¸ì§€ í™•ì¸í•˜ì„¸ìš”"
+  zh-TW: "第一次連線到這台伺服器，請確認它的金鑰指紋是 %{fingerprint}"
+  zh-CN: "第一次连接到此服务器，请确认它的密钥指纹是 %{fingerprint}"
+  de: Erste Verbindung mit diesem Server. Prüfen Sie, ob sein Schlüssel-Fingerabdruck %{fingerprint} lautet
+  es: Primera conexión a este servidor. Compruebe que la huella digital de su clave sea %{fingerprint}
+  pt-BR: Primeira conexão com este servidor. Confirme que a impressão digital da chave é %{fingerprint}
+  ja: このサーバーへの初回接続です。キーのフィンガープリントが %{fingerprint} であることを確認してください
+  ru: "Первое подключение к этому серверу. Убедитесь, что отпечаток его ключа — %{fingerprint}"
+  fr: "Première connexion à ce serveur. Vérifiez que l'empreinte de sa clé est %{fingerprint}"
+  ko: "이 서버에 처음 연결합니다. 키 지문이 %{fingerprint}인지 확인하세요"
 remote.host_changed:
   en: "The key of %{host} has changed. Someone may be intercepting the connection; Arke did not connect"
-  zh-TW: "%{host} çš„é‡‘é‘°è®Šäº†ï¼Œå¯èƒ½æœ‰äººåœ¨æ””æˆªé€£ç·šï¼ŒArke æ²’æœ‰é€£ç·š"
-  zh-CN: "%{host} çš„å¯†é’¥å˜äº†ï¼Œå¯èƒ½æœ‰äººåœ¨æ‹¦æˆªè¿žæŽ¥ï¼ŒArke æ²¡æœ‰è¿žæŽ¥"
-  de: Der SchlÃ¼ssel von %{host} hat sich geÃ¤ndert. MÃ¶glicherweise fÃ¤ngt jemand die Verbindung ab; Arke hat keine Verbindung hergestellt
-  es: La clave de %{host} ha cambiado. Alguien puede estar interceptando la conexiÃ³n; Arke no se conectÃ³
-  pt-BR: A chave de %{host} mudou. AlguÃ©m pode estar interceptando a conexÃ£o; o Arke nÃ£o se conectou
-  ja: "%{host} ã®ã‚­ãƒ¼ãŒå¤‰æ›´ã•ã‚Œã¾ã—ãŸã€‚æŽ¥ç¶šãŒå‚å—ã•ã‚Œã¦ã„ã‚‹å¯èƒ½æ€§ãŒã‚ã‚‹ãŸã‚ã€Arke ã¯æŽ¥ç¶šã—ã¾ã›ã‚“ã§ã—ãŸ"
-  ru: "ÐšÐ»ÑŽÑ‡ %{host} Ð¸Ð·Ð¼ÐµÐ½Ð¸Ð»ÑÑ. Ð’Ð¾Ð·Ð¼Ð¾Ð¶Ð½Ð¾, ÐºÑ‚Ð¾-Ñ‚Ð¾ Ð¿ÐµÑ€ÐµÑ…Ð²Ð°Ñ‚Ñ‹Ð²Ð°ÐµÑ‚ Ð¿Ð¾Ð´ÐºÐ»ÑŽÑ‡ÐµÐ½Ð¸Ðµ; Arke Ð½Ðµ Ð¿Ð¾Ð´ÐºÐ»ÑŽÑ‡Ð¸Ð»ÑÑ"
-  fr: "La clÃ© de %{host} a changÃ©. Quelqu'un intercepte peut-Ãªtre la connexion ; Arke ne s'est pas connectÃ©"
-  ko: "%{host}ì˜ í‚¤ê°€ ë³€ê²½ë˜ì—ˆìŠµë‹ˆë‹¤. ëˆ„êµ°ê°€ ì—°ê²°ì„ ê°€ë¡œì±„ê³  ìžˆì„ ìˆ˜ ìžˆìœ¼ë¯€ë¡œ ArkeëŠ” ì—°ê²°í•˜ì§€ ì•Šì•˜ìŠµë‹ˆë‹¤"
+  zh-TW: "%{host} 的金鑰變了，可能有人在攔截連線，Arke 沒有連線"
+  zh-CN: "%{host} 的密钥变了，可能有人在拦截连接，Arke 没有连接"
+  de: Der Schlüssel von %{host} hat sich geändert. Möglicherweise fängt jemand die Verbindung ab; Arke hat keine Verbindung hergestellt
+  es: La clave de %{host} ha cambiado. Alguien puede estar interceptando la conexión; Arke no se conectó
+  pt-BR: A chave de %{host} mudou. Alguém pode estar interceptando a conexão; o Arke não se conectou
+  ja: "%{host} のキーが変更されました。接続が傍受されている可能性があるため、Arke は接続しませんでした"
+  ru: "Ключ %{host} изменился. Возможно, кто-то перехватывает подключение; Arke не подключился"
+  fr: "La clé de %{host} a changé. Quelqu'un intercepte peut-être la connexion ; Arke ne s'est pas connecté"
+  ko: "%{host}의 키가 변경되었습니다. 누군가 연결을 가로채고 있을 수 있으므로 Arke는 연결하지 않았습니다"
 remote.insecure:
   en: "The password would go unencrypted over http; sign in to allow it"
-  zh-TW: "å¯†ç¢¼æœƒä»¥ http æ˜Žæ–‡å‚³é€ï¼Œç™»å…¥æ™‚å¯é¸æ“‡å…è¨±"
-  zh-CN: "å¯†ç ä¼šä»¥ http æ˜Žæ–‡å‘é€ï¼Œç™»å½•æ—¶å¯é€‰æ‹©å…è®¸"
-  de: Das Kennwort wÃ¼rde unverschlÃ¼sselt Ã¼ber http gesendet; melden Sie sich an, um dies zu erlauben
-  es: La contraseÃ±a viajarÃ­a sin cifrar por http; inicie sesiÃ³n para permitirlo
+  zh-TW: "密碼會以 http 明文傳送，登入時可選擇允許"
+  zh-CN: "密码会以 http 明文发送，登录时可选择允许"
+  de: Das Kennwort würde unverschlüsselt über http gesendet; melden Sie sich an, um dies zu erlauben
+  es: La contraseña viajaría sin cifrar por http; inicie sesión para permitirlo
   pt-BR: A senha iria sem criptografia por http; entre para permitir
-  ja: ãƒ‘ã‚¹ãƒ¯ãƒ¼ãƒ‰ãŒ http ã§æš—å·åŒ–ã•ã‚Œãšã«é€ä¿¡ã•ã‚Œã¾ã™ã€‚è¨±å¯ã™ã‚‹ã«ã¯ã‚µã‚¤ãƒ³ã‚¤ãƒ³ã—ã¦ãã ã•ã„
-  ru: "ÐŸÐ°Ñ€Ð¾Ð»ÑŒ Ð±ÑƒÐ´ÐµÑ‚ Ð¿ÐµÑ€ÐµÐ´Ð°Ð½ Ð² Ð½ÐµÐ·Ð°ÑˆÐ¸Ñ„Ñ€Ð¾Ð²Ð°Ð½Ð½Ð¾Ð¼ Ð²Ð¸Ð´Ðµ Ð¿Ð¾ http; Ð²Ð¾Ð¹Ð´Ð¸Ñ‚Ðµ, Ñ‡Ñ‚Ð¾Ð±Ñ‹ Ñ€Ð°Ð·Ñ€ÐµÑˆÐ¸Ñ‚ÑŒ ÑÑ‚Ð¾"
-  fr: "Le mot de passe passerait non chiffrÃ© via http ; connectez-vous pour l'autoriser"
-  ko: "ì•”í˜¸ê°€ httpë¥¼ í†µí•´ ì•”í˜¸í™”ë˜ì§€ ì•Šì€ ìƒíƒœë¡œ ì „ì†¡ë©ë‹ˆë‹¤. í—ˆìš©í•˜ë ¤ë©´ ë¡œê·¸ì¸í•˜ì„¸ìš”"
+  ja: パスワードが http で暗号化されずに送信されます。許可するにはサインインしてください
+  ru: "Пароль будет передан в незашифрованном виде по http; войдите, чтобы разрешить это"
+  fr: "Le mot de passe passerait non chiffré via http ; connectez-vous pour l'autoriser"
+  ko: "암호가 http를 통해 암호화되지 않은 상태로 전송됩니다. 허용하려면 로그인하세요"
 remote.bad_key:
   en: "Can't use the key file: %{reason}"
-  zh-TW: "ç„¡æ³•ä½¿ç”¨é‡‘é‘°æª”ï¼š%{reason}"
-  zh-CN: "æ— æ³•ä½¿ç”¨å¯†é’¥æ–‡ä»¶ï¼š%{reason}"
-  de: "Die SchlÃ¼sseldatei kann nicht verwendet werden: %{reason}"
+  zh-TW: "無法使用金鑰檔：%{reason}"
+  zh-CN: "无法使用密钥文件：%{reason}"
+  de: "Die Schlüsseldatei kann nicht verwendet werden: %{reason}"
   es: "No se puede usar el archivo de clave: %{reason}"
-  pt-BR: "NÃ£o foi possÃ­vel usar o arquivo de chave: %{reason}"
-  ja: "ã‚­ãƒ¼ ãƒ•ã‚¡ã‚¤ãƒ«ã‚’ä½¿ç”¨ã§ãã¾ã›ã‚“: %{reason}"
-  ru: "ÐÐµ ÑƒÐ´Ð°ÐµÑ‚ÑÑ Ð¸ÑÐ¿Ð¾Ð»ÑŒÐ·Ð¾Ð²Ð°Ñ‚ÑŒ Ñ„Ð°Ð¹Ð» ÐºÐ»ÑŽÑ‡Ð°: %{reason}"
-  fr: "Impossible d'utiliser le fichier de clÃ© : %{reason}"
-  ko: "í‚¤ íŒŒì¼ì„ ì‚¬ìš©í•  ìˆ˜ ì—†ìŠµë‹ˆë‹¤: %{reason}"
+  pt-BR: "Não foi possível usar o arquivo de chave: %{reason}"
+  ja: "キー ファイルを使用できません: %{reason}"
+  ru: "Не удается использовать файл ключа: %{reason}"
+  fr: "Impossible d'utiliser le fichier de clé : %{reason}"
+  ko: "키 파일을 사용할 수 없습니다: %{reason}"
 remote.not_found:
   en: The item was not found on the server
-  zh-TW: ä¼ºæœå™¨ä¸Šæ‰¾ä¸åˆ°é€™å€‹é …ç›®
-  zh-CN: æœåŠ¡å™¨ä¸Šæ‰¾ä¸åˆ°æ­¤é¡¹ç›®
+  zh-TW: 伺服器上找不到這個項目
+  zh-CN: 服务器上找不到此项目
   de: Das Element wurde auf dem Server nicht gefunden
-  es: No se encontrÃ³ el elemento en el servidor
-  pt-BR: O item nÃ£o foi encontrado no servidor
-  ja: ã‚µãƒ¼ãƒãƒ¼ä¸Šã«é …ç›®ãŒè¦‹ã¤ã‹ã‚Šã¾ã›ã‚“
-  ru: "Ð­Ð»ÐµÐ¼ÐµÐ½Ñ‚ Ð½Ðµ Ð½Ð°Ð¹Ð´ÐµÐ½ Ð½Ð° ÑÐµÑ€Ð²ÐµÑ€Ðµ"
-  fr: "Ã‰lÃ©ment introuvable sur le serveur"
-  ko: "ì„œë²„ì—ì„œ í•­ëª©ì„ ì°¾ì„ ìˆ˜ ì—†ìŠµë‹ˆë‹¤"
+  es: No se encontró el elemento en el servidor
+  pt-BR: O item não foi encontrado no servidor
+  ja: サーバー上に項目が見つかりません
+  ru: "Элемент не найден на сервере"
+  fr: "Élément introuvable sur le serveur"
+  ko: "서버에서 항목을 찾을 수 없습니다"
 remote.denied:
   en: The server denied access
-  zh-TW: ä¼ºæœå™¨æ‹’çµ•å­˜å–
-  zh-CN: æœåŠ¡å™¨æ‹’ç»è®¿é—®
+  zh-TW: 伺服器拒絕存取
+  zh-CN: 服务器拒绝访问
   de: Der Server hat den Zugriff verweigert
-  es: El servidor denegÃ³ el acceso
+  es: El servidor denegó el acceso
   pt-BR: O servidor negou o acesso
-  ja: ã‚µãƒ¼ãƒãƒ¼ãŒã‚¢ã‚¯ã‚»ã‚¹ã‚’æ‹’å¦ã—ã¾ã—ãŸ
-  ru: "Ð¡ÐµÑ€Ð²ÐµÑ€ Ð¾Ñ‚ÐºÐ°Ð·Ð°Ð» Ð² Ð´Ð¾ÑÑ‚ÑƒÐ¿Ðµ"
-  fr: "Le serveur a refusÃ© l'accÃ¨s"
-  ko: "ì„œë²„ê°€ ì•¡ì„¸ìŠ¤ë¥¼ ê±°ë¶€í–ˆìŠµë‹ˆë‹¤"
+  ja: サーバーがアクセスを拒否しました
+  ru: "Сервер отказал в доступе"
+  fr: "Le serveur a refusé l'accès"
+  ko: "서버가 액세스를 거부했습니다"
 remote.exists:
   en: An item with that name already exists
-  zh-TW: å·²æœ‰åŒåçš„é …ç›®
-  zh-CN: å·²æœ‰åŒåçš„é¡¹ç›®
+  zh-TW: 已有同名的項目
+  zh-CN: 已有同名的项目
   de: Ein Element mit diesem Namen existiert bereits
   es: Ya existe un elemento con ese nombre
-  pt-BR: JÃ¡ existe um item com esse nome
-  ja: ãã®åå‰ã®é …ç›®ãŒæ—¢ã«å­˜åœ¨ã—ã¾ã™
-  ru: "Ð­Ð»ÐµÐ¼ÐµÐ½Ñ‚ Ñ Ñ‚Ð°ÐºÐ¸Ð¼ Ð¸Ð¼ÐµÐ½ÐµÐ¼ ÑƒÐ¶Ðµ ÑÑƒÑ‰ÐµÑÑ‚Ð²ÑƒÐµÑ‚"
-  fr: "Un Ã©lÃ©ment portant ce nom existe dÃ©jÃ "
-  ko: "ì´ë¦„ì´ ê°™ì€ í•­ëª©ì´ ì´ë¯¸ ìžˆìŠµë‹ˆë‹¤"
+  pt-BR: Já existe um item com esse nome
+  ja: その名前の項目が既に存在します
+  ru: "Элемент с таким именем уже существует"
+  fr: "Un élément portant ce nom existe déjà"
+  ko: "이름이 같은 항목이 이미 있습니다"
 remote.too_large:
   en: Too large to preview from the server
-  zh-TW: æª”æ¡ˆå¤ªå¤§ï¼Œç„¡æ³•å¾žä¼ºæœå™¨é è¦½
-  zh-CN: æ–‡ä»¶å¤ªå¤§ï¼Œæ— æ³•ä»ŽæœåŠ¡å™¨é¢„è§ˆ
-  de: Zu groÃŸ fÃ¼r eine Vorschau vom Server
+  zh-TW: 檔案太大，無法從伺服器預覽
+  zh-CN: 文件太大，无法从服务器预览
+  de: Zu groß für eine Vorschau vom Server
   es: Demasiado grande para la vista previa desde el servidor
   pt-BR: Grande demais para visualizar a partir do servidor
-  ja: å¤§ãã™ãŽã¦ã‚µãƒ¼ãƒãƒ¼ã‹ã‚‰ãƒ—ãƒ¬ãƒ“ãƒ¥ãƒ¼ã§ãã¾ã›ã‚“
-  ru: "Ð¡Ð»Ð¸ÑˆÐºÐ¾Ð¼ Ð±Ð¾Ð»ÑŒÑˆÐ¾Ð¹ Ð´Ð»Ñ Ð¿Ñ€ÐµÐ´Ð²Ð°Ñ€Ð¸Ñ‚ÐµÐ»ÑŒÐ½Ð¾Ð³Ð¾ Ð¿Ñ€Ð¾ÑÐ¼Ð¾Ñ‚Ñ€Ð° Ñ ÑÐµÑ€Ð²ÐµÑ€Ð°"
-  fr: "Trop volumineux pour un aperÃ§u depuis le serveur"
-  ko: "ë„ˆë¬´ ì»¤ì„œ ì„œë²„ì—ì„œ ë¯¸ë¦¬ ë³¼ ìˆ˜ ì—†ìŠµë‹ˆë‹¤"
-remote.no_space:
-  en: There isn't enough free space on the phone
-  zh-TW: æ‰‹æ©Ÿä¸Šæ²’æœ‰è¶³å¤ çš„å¯ç”¨ç©ºé–“
-  zh-CN: æ‰‹æœºä¸Šæ²¡æœ‰è¶³å¤Ÿçš„å¯ç”¨ç©ºé—´
-  de: Auf dem Telefon ist nicht genug freier Speicher
-  es: No hay suficiente espacio libre en el telÃ©fono
-  pt-BR: NÃ£o hÃ¡ espaÃ§o livre suficiente no celular
-  ja: ã‚¹ãƒžãƒ¼ãƒˆãƒ•ã‚©ãƒ³ã®ç©ºãå®¹é‡ãŒè¶³ã‚Šã¾ã›ã‚“
-  ru: "ÐÐ° Ñ‚ÐµÐ»ÐµÑ„Ð¾Ð½Ðµ Ð½ÐµÐ´Ð¾ÑÑ‚Ð°Ñ‚Ð¾Ñ‡Ð½Ð¾ ÑÐ²Ð¾Ð±Ð¾Ð´Ð½Ð¾Ð³Ð¾ Ð¼ÐµÑÑ‚Ð°"
-  fr: "Il n'y a pas assez d'espace libre sur le tÃ©lÃ©phone"
-  ko: "íœ´ëŒ€í°ì— ì—¬ìœ  ê³µê°„ì´ ë¶€ì¡±í•©ë‹ˆë‹¤"
+  ja: 大きすぎてサーバーからプレビューできません
+  ru: "Слишком большой для предварительного просмотра с сервера"
+  fr: "Trop volumineux pour un aperçu depuis le serveur"
+  ko: "너무 커서 서버에서 미리 볼 수 없습니다"
 remote.cancelled:
   en: Cancelled
-  zh-TW: å·²å–æ¶ˆ
-  zh-CN: å·²å–æ¶ˆ
+  zh-TW: 已取消
+  zh-CN: 已取消
   de: Abgebrochen
   es: Cancelado
   pt-BR: Cancelado
-  ja: ã‚­ãƒ£ãƒ³ã‚»ãƒ«ã—ã¾ã—ãŸ
-  ru: "ÐžÑ‚Ð¼ÐµÐ½ÐµÐ½Ð¾"
-  fr: "AnnulÃ©"
-  ko: "ì·¨ì†Œë¨"
+  ja: キャンセルしました
+  ru: "Отменено"
+  fr: "Annulé"
+  ko: "취소됨"
 remote.server:
   en: "The server reported an error: %{reason}"
-  zh-TW: "ä¼ºæœå™¨å›žå ±éŒ¯èª¤ï¼š%{reason}"
-  zh-CN: "æœåŠ¡å™¨æŠ¥å‘Šé”™è¯¯ï¼š%{reason}"
+  zh-TW: "伺服器回報錯誤：%{reason}"
+  zh-CN: "服务器报告错误：%{reason}"
   de: "Der Server hat einen Fehler gemeldet: %{reason}"
-  es: "El servidor informÃ³ de un error: %{reason}"
+  es: "El servidor informó de un error: %{reason}"
   pt-BR: "O servidor relatou um erro: %{reason}"
-  ja: "ã‚µãƒ¼ãƒãƒ¼ãŒã‚¨ãƒ©ãƒ¼ã‚’å ±å‘Šã—ã¾ã—ãŸ: %{reason}"
-  ru: "Ð¡ÐµÑ€Ð²ÐµÑ€ ÑÐ¾Ð¾Ð±Ñ‰Ð¸Ð» Ð¾Ð± Ð¾ÑˆÐ¸Ð±ÐºÐµ: %{reason}"
-  fr: "Le serveur a signalÃ© une erreur : %{reason}"
-  ko: "ì„œë²„ì—ì„œ ì˜¤ë¥˜ê°€ ë³´ê³ ë˜ì—ˆìŠµë‹ˆë‹¤: %{reason}"
+  ja: "サーバーがエラーを報告しました: %{reason}"
+  ru: "Сервер сообщил об ошибке: %{reason}"
+  fr: "Le serveur a signalé une erreur : %{reason}"
+  ko: "서버에서 오류가 보고되었습니다: %{reason}"
 remote.cert:
   en: "The server's certificate isn't trusted"
-  zh-TW: ä¼ºæœå™¨çš„æ†‘è­‰ä¸å—ä¿¡ä»»
-  zh-CN: æœåŠ¡å™¨çš„è¯ä¹¦ä¸å—ä¿¡ä»»
+  zh-TW: 伺服器的憑證不受信任
+  zh-CN: 服务器的证书不受信任
   de: Dem Zertifikat des Servers wird nicht vertraut
   es: El certificado del servidor no es de confianza
-  pt-BR: O certificado do servidor nÃ£o Ã© confiÃ¡vel
-  ja: ã‚µãƒ¼ãƒãƒ¼ã®è¨¼æ˜Žæ›¸ã¯ä¿¡é ¼ã•ã‚Œã¦ã„ã¾ã›ã‚“
-  ru: "Ð¡ÐµÑ€Ñ‚Ð¸Ñ„Ð¸ÐºÐ°Ñ‚ ÑÐµÑ€Ð²ÐµÑ€Ð° Ð½Ðµ ÑÐ²Ð»ÑÐµÑ‚ÑÑ Ð´Ð¾Ð²ÐµÑ€ÐµÐ½Ð½Ñ‹Ð¼"
-  fr: "Le certificat du serveur n'est pas approuvÃ©"
-  ko: "ì„œë²„ì˜ ì¸ì¦ì„œë¥¼ ì‹ ë¢°í•  ìˆ˜ ì—†ìŠµë‹ˆë‹¤"
+  pt-BR: O certificado do servidor não é confiável
+  ja: サーバーの証明書は信頼されていません
+  ru: "Сертификат сервера не является доверенным"
+  fr: "Le certificat du serveur n'est pas approuvé"
+  ko: "서버의 인증서를 신뢰할 수 없습니다"
 remote.read_only:
   en: Arke can only read from phones for now
-  zh-TW: Arke ç›®å‰åªèƒ½è®€å–æ‰‹æ©Ÿä¸Šçš„æª”æ¡ˆ
-  zh-CN: Arke ç›®å‰åªèƒ½è¯»å–æ‰‹æœºä¸Šçš„æ–‡ä»¶
+  zh-TW: Arke 目前只能讀取手機上的檔案
+  zh-CN: Arke 目前只能读取手机上的文件
   de: Arke kann von Telefonen vorerst nur lesen
-  es: Por ahora Arke solo puede leer de los telÃ©fonos
-  pt-BR: Por enquanto o Arke sÃ³ consegue ler de celulares
-  ja: ç¾åœ¨ã€Arke ã¯ã‚¹ãƒžãƒ¼ãƒˆãƒ•ã‚©ãƒ³ã‹ã‚‰ã®èª­ã¿å–ã‚Šã«ã®ã¿å¯¾å¿œã—ã¦ã„ã¾ã™
-  ru: "ÐŸÐ¾ÐºÐ° Arke Ð¼Ð¾Ð¶ÐµÑ‚ Ñ‚Ð¾Ð»ÑŒÐºÐ¾ Ñ‡Ð¸Ñ‚Ð°Ñ‚ÑŒ Ð´Ð°Ð½Ð½Ñ‹Ðµ Ñ Ñ‚ÐµÐ»ÐµÑ„Ð¾Ð½Ð¾Ð²"
-  fr: "Arke ne peut que lire depuis les tÃ©lÃ©phones pour l'instant"
-  ko: "í˜„ìž¬ ArkeëŠ” íœ´ëŒ€í°ì—ì„œ ì½ê¸°ë§Œ ì§€ì›í•©ë‹ˆë‹¤"
+  es: Por ahora Arke solo puede leer de los teléfonos
+  pt-BR: Por enquanto o Arke só consegue ler de celulares
+  ja: 現在、Arke はスマートフォンからの読み取りにのみ対応しています
+  ru: "Пока Arke может только читать данные с телефонов"
+  fr: "Arke ne peut que lire depuis les téléphones pour l'instant"
+  ko: "현재 Arke는 휴대폰에서 읽기만 지원합니다"
 remote.locked:
   en: The phone denied access. Unlock it and choose File transfer on it
-  zh-TW: æ‰‹æ©Ÿæ‹’çµ•å­˜å–ã€‚è«‹è§£éŽ–æ‰‹æ©Ÿï¼Œä¸¦åœ¨æ‰‹æ©Ÿä¸Šé¸æ“‡ã€Œæª”æ¡ˆå‚³è¼¸ã€
-  zh-CN: æ‰‹æœºæ‹’ç»è®¿é—®ã€‚è¯·è§£é”æ‰‹æœºï¼Œå¹¶åœ¨æ‰‹æœºä¸Šé€‰æ‹©â€œæ–‡ä»¶ä¼ è¾“â€
-  de: Das Telefon hat den Zugriff verweigert. Entsperren Sie es und wÃ¤hlen Sie darauf DateiÃ¼bertragung
-  es: El telÃ©fono denegÃ³ el acceso. DesbloquÃ©alo y elige Transferencia de archivos en Ã©l
-  pt-BR: O celular negou o acesso. Desbloqueie-o e escolha TransferÃªncia de arquivos nele
-  ja: ã‚¹ãƒžãƒ¼ãƒˆãƒ•ã‚©ãƒ³ãŒã‚¢ã‚¯ã‚»ã‚¹ã‚’æ‹’å¦ã—ã¾ã—ãŸã€‚ãƒ­ãƒƒã‚¯ã‚’è§£é™¤ã—ã€ã‚¹ãƒžãƒ¼ãƒˆãƒ•ã‚©ãƒ³ã§ã€Œãƒ•ã‚¡ã‚¤ãƒ«è»¢é€ã€ã‚’é¸ã‚“ã§ãã ã•ã„
-  ru: "Ð¢ÐµÐ»ÐµÑ„Ð¾Ð½ Ð¾Ñ‚ÐºÐ°Ð·Ð°Ð» Ð² Ð´Ð¾ÑÑ‚ÑƒÐ¿Ðµ. Ð Ð°Ð·Ð±Ð»Ð¾ÐºÐ¸Ñ€ÑƒÐ¹Ñ‚Ðµ ÐµÐ³Ð¾ Ð¸ Ð²Ñ‹Ð±ÐµÑ€Ð¸Ñ‚Ðµ Ð½Ð° Ð½ÐµÐ¼ Â«ÐŸÐµÑ€ÐµÐ´Ð°Ñ‡Ð° Ñ„Ð°Ð¹Ð»Ð¾Ð²Â»"
-  fr: "Le tÃ©lÃ©phone a refusÃ© l'accÃ¨s. DÃ©verrouillez-le et choisissez Transfert de fichiers dessus"
-  ko: "íœ´ëŒ€í°ì´ ì•¡ì„¸ìŠ¤ë¥¼ ê±°ë¶€í–ˆìŠµë‹ˆë‹¤. ìž ê¸ˆì„ í•´ì œí•˜ê³  íœ´ëŒ€í°ì—ì„œ 'íŒŒì¼ ì „ì†¡'ì„ ì„ íƒí•˜ì„¸ìš”"
+  zh-TW: 手機拒絕存取。請解鎖手機，並在手機上選擇「檔案傳輸」
+  zh-CN: 手机拒绝访问。请解锁手机，并在手机上选择“文件传输”
+  de: Das Telefon hat den Zugriff verweigert. Entsperren Sie es und wählen Sie darauf Dateiübertragung
+  es: El teléfono denegó el acceso. Desbloquéalo y elige Transferencia de archivos en él
+  pt-BR: O celular negou o acesso. Desbloqueie-o e escolha Transferência de arquivos nele
+  ja: スマートフォンがアクセスを拒否しました。ロックを解除し、スマートフォンで「ファイル転送」を選んでください
+  ru: "Телефон отказал в доступе. Разблокируйте его и выберите на нем «Передача файлов»"
+  fr: "Le téléphone a refusé l'accès. Déverrouillez-le et choisissez Transfert de fichiers dessus"
+  ko: "휴대폰이 액세스를 거부했습니다. 잠금을 해제하고 휴대폰에서 '파일 전송'을 선택하세요"
 remote.device_gone:
   en: The device was disconnected
-  zh-TW: è£ç½®å·²ä¸­æ–·é€£ç·š
-  zh-CN: è®¾å¤‡å·²æ–­å¼€è¿žæŽ¥
-  de: Das GerÃ¤t wurde getrennt
-  es: El dispositivo se desconectÃ³
+  zh-TW: 裝置已中斷連線
+  zh-CN: 设备已断开连接
+  de: Das Gerät wurde getrennt
+  es: El dispositivo se desconectó
   pt-BR: O dispositivo foi desconectado
-  ja: ãƒ‡ãƒã‚¤ã‚¹ã®æŽ¥ç¶šãŒåˆ‡ã‚Œã¾ã—ãŸ
-  ru: "Ð£ÑÑ‚Ñ€Ð¾Ð¹ÑÑ‚Ð²Ð¾ Ð±Ñ‹Ð»Ð¾ Ð¾Ñ‚ÐºÐ»ÑŽÑ‡ÐµÐ½Ð¾"
-  fr: "L'appareil a Ã©tÃ© dÃ©connectÃ©"
-  ko: "ìž¥ì¹˜ ì—°ê²°ì´ ëŠì–´ì¡ŒìŠµë‹ˆë‹¤"
+  ja: デバイスの接続が切れました
+  ru: "Устройство было отключено"
+  fr: "L'appareil a été déconnecté"
+  ko: "장치 연결이 끊어졌습니다"
+
+remote.no_space:
+  en: There isn't enough free space on the phone
+  zh-TW: 手機上沒有足夠的可用空間
+  zh-CN: 手机上没有足够的可用空间
+  de: Auf dem Telefon ist nicht genug freier Speicher
+  es: No hay suficiente espacio libre en el teléfono
+  pt-BR: Não há espaço livre suficiente no celular
+  ja: スマートフォンの空き容量が足りません
+  ru: "На телефоне недостаточно свободного места"
+  fr: "Il n'y a pas assez d'espace libre sur le téléphone"
+  ko: "휴대폰에 여유 공간이 부족합니다"
 remote.device_root:
   en: "The device root holds only storages; open one of them first"
-  zh-TW: "è£ç½®æ ¹ç›®éŒ„åªåŒ…å«å„²å­˜ç©ºé–“ï¼Œè«‹å…ˆé–‹å•Ÿå…¶ä¸­ä¸€å€‹"
-  zh-CN: "è®¾å¤‡æ ¹ç›®å½•åªåŒ…å«å­˜å‚¨ç©ºé—´ï¼Œè¯·å…ˆæ‰“å¼€å…¶ä¸­ä¸€ä¸ª"
-  de: "Das GerÃ¤t selbst enthÃ¤lt nur Speicher; Ã¶ffnen Sie zuerst einen davon"
-  es: "La raÃ­z del dispositivo solo contiene almacenamientos; abra primero uno de ellos"
-  pt-BR: "A raiz do dispositivo contÃ©m apenas armazenamentos; abra um deles primeiro"
-  ja: "ãƒ‡ãƒã‚¤ã‚¹ã®ãƒ«ãƒ¼ãƒˆã«ã¯ã‚¹ãƒˆãƒ¬ãƒ¼ã‚¸ã ã‘ãŒã‚ã‚Šã¾ã™ã€‚å…ˆã«ã„ãšã‚Œã‹ã‚’é–‹ã„ã¦ãã ã•ã„"
-  ru: "ÐšÐ¾Ñ€ÐµÐ½ÑŒ ÑƒÑÑ‚Ñ€Ð¾Ð¹ÑÑ‚Ð²Ð° ÑÐ¾Ð´ÐµÑ€Ð¶Ð¸Ñ‚ Ñ‚Ð¾Ð»ÑŒÐºÐ¾ Ñ…Ñ€Ð°Ð½Ð¸Ð»Ð¸Ñ‰Ð°; ÑÐ½Ð°Ñ‡Ð°Ð»Ð° Ð¾Ñ‚ÐºÑ€Ð¾Ð¹Ñ‚Ðµ Ð¾Ð´Ð½Ð¾ Ð¸Ð· Ð½Ð¸Ñ…"
+  zh-TW: "裝置根目錄只包含儲存空間，請先開啟其中一個"
+  zh-CN: "设备根目录只包含存储空间，请先打开其中一个"
+  de: "Das Gerät selbst enthält nur Speicher; öffnen Sie zuerst einen davon"
+  es: "La raíz del dispositivo solo contiene almacenamientos; abra primero uno de ellos"
+  pt-BR: "A raiz do dispositivo contém apenas armazenamentos; abra um deles primeiro"
+  ja: "デバイスのルートにはストレージだけがあります。先にいずれかを開いてください"
+  ru: "Корень устройства содержит только хранилища; сначала откройте одно из них"
   fr: "La racine de l'appareil ne contient que des stockages ; ouvrez-en un d'abord"
-  ko: "ê¸°ê¸° ë£¨íŠ¸ì—ëŠ” ì €ìž¥ì†Œë§Œ ìžˆìŠµë‹ˆë‹¤. ë¨¼ì € ì €ìž¥ì†Œë¥¼ ì—¬ì„¸ìš”"
+  ko: "기기 루트에는 저장소만 있습니다. 먼저 저장소를 여세요"
 remote.delete_unsupported:
   en: "The phone doesn't support deleting this item"
-  zh-TW: "æ‰‹æ©Ÿä¸æ”¯æ´åˆªé™¤æ­¤é …ç›®"
-  zh-CN: "æ‰‹æœºä¸æ”¯æŒåˆ é™¤æ­¤é¡¹ç›®"
-  de: "Das Telefon unterstÃ¼tzt das LÃ¶schen dieses Elements nicht"
-  es: "El telÃ©fono no permite eliminar este elemento"
-  pt-BR: "O celular nÃ£o permite excluir este item"
-  ja: "ã“ã®ã‚¹ãƒžãƒ¼ãƒˆãƒ•ã‚©ãƒ³ã¯ã“ã®é …ç›®ã®å‰Šé™¤ã«å¯¾å¿œã—ã¦ã„ã¾ã›ã‚“"
-  ru: "Ð¢ÐµÐ»ÐµÑ„Ð¾Ð½ Ð½Ðµ Ð¿Ð¾Ð´Ð´ÐµÑ€Ð¶Ð¸Ð²Ð°ÐµÑ‚ ÑƒÐ´Ð°Ð»ÐµÐ½Ð¸Ðµ ÑÑ‚Ð¾Ð³Ð¾ ÑÐ»ÐµÐ¼ÐµÐ½Ñ‚Ð°"
-  fr: "Le tÃ©lÃ©phone ne permet pas de supprimer cet Ã©lÃ©ment"
-  ko: "íœ´ëŒ€í°ì—ì„œ ì´ í•­ëª© ì‚­ì œë¥¼ ì§€ì›í•˜ì§€ ì•ŠìŠµë‹ˆë‹¤"
+  zh-TW: "手機不支援刪除此項目"
+  zh-CN: "手机不支持删除此项目"
+  de: "Das Telefon unterstützt das Löschen dieses Elements nicht"
+  es: "El teléfono no permite eliminar este elemento"
+  pt-BR: "O celular não permite excluir este item"
+  ja: "このスマートフォンはこの項目の削除に対応していません"
+  ru: "Телефон не поддерживает удаление этого элемента"
+  fr: "Le téléphone ne permet pas de supprimer cet élément"
+  ko: "휴대폰에서 이 항목 삭제를 지원하지 않습니다"
 remote.rename_partial:
   en: "The item was moved, but its new name wasn't saved. It is now at %{name} with its old name"
-  zh-TW: "é …ç›®å·²ç§»å‹•ï¼Œä½†æ²’æœ‰å„²å­˜æ–°åç¨±ã€‚å®ƒç¾åœ¨ä½æ–¼ %{name}ï¼Œä»ä½¿ç”¨èˆŠåç¨±"
-  zh-CN: "é¡¹ç›®å·²ç§»åŠ¨ï¼Œä½†æ–°åç§°æ²¡æœ‰ä¿å­˜ã€‚å®ƒçŽ°åœ¨ä½äºŽ %{name}ï¼Œä»ä½¿ç”¨æ—§åç§°"
+  zh-TW: "項目已移動，但沒有儲存新名稱。它現在位於 %{name}，仍使用舊名稱"
+  zh-CN: "项目已移动，但新名称没有保存。它现在位于 %{name}，仍使用旧名称"
   de: "Das Element wurde verschoben, aber sein neuer Name wurde nicht gespeichert. Es liegt jetzt unter %{name} mit seinem alten Namen"
-  es: "El elemento se moviÃ³, pero su nuevo nombre no se guardÃ³. Ahora estÃ¡ en %{name} con su nombre anterior"
-  pt-BR: "O item foi movido, mas o novo nome nÃ£o foi salvo. Agora ele estÃ¡ em %{name} com o nome antigo"
-  ja: "é …ç›®ã¯ç§»å‹•ã—ã¾ã—ãŸãŒã€æ–°ã—ã„åå‰ã¯ä¿å­˜ã•ã‚Œã¾ã›ã‚“ã§ã—ãŸã€‚ç¾åœ¨ã¯ %{name} ã«å¤ã„åå‰ã®ã¾ã¾ã‚ã‚Šã¾ã™"
-  ru: "Ð­Ð»ÐµÐ¼ÐµÐ½Ñ‚ Ð¿ÐµÑ€ÐµÐ¼ÐµÑ‰ÐµÐ½, Ð½Ð¾ Ð½Ð¾Ð²Ð¾Ðµ Ð¸Ð¼Ñ Ð½Ðµ ÑÐ¾Ñ…Ñ€Ð°Ð½Ð¸Ð»Ð¾ÑÑŒ. Ð¡ÐµÐ¹Ñ‡Ð°Ñ Ð¾Ð½ Ð½Ð°Ñ…Ð¾Ð´Ð¸Ñ‚ÑÑ Ð·Ð´ÐµÑÑŒ: %{name}, Ð¿Ð¾Ð´ ÑÑ‚Ð°Ñ€Ñ‹Ð¼ Ð¸Ð¼ÐµÐ½ÐµÐ¼"
-  fr: "L'Ã©lÃ©ment a Ã©tÃ© dÃ©placÃ©, mais son nouveau nom n'a pas Ã©tÃ© enregistrÃ©. Il se trouve maintenant Ã  %{name} avec son ancien nom"
-  ko: "í•­ëª©ì€ ì´ë™í–ˆì§€ë§Œ ìƒˆ ì´ë¦„ì´ ì €ìž¥ë˜ì§€ ì•Šì•˜ìŠµë‹ˆë‹¤. í˜„ìž¬ %{name}ì— ì´ì „ ì´ë¦„ìœ¼ë¡œ ìžˆìŠµë‹ˆë‹¤"
+  es: "El elemento se movió, pero su nuevo nombre no se guardó. Ahora está en %{name} con su nombre anterior"
+  pt-BR: "O item foi movido, mas o novo nome não foi salvo. Agora ele está em %{name} com o nome antigo"
+  ja: "項目は移動しましたが、新しい名前は保存されませんでした。現在は %{name} に古い名前のままあります"
+  ru: "Элемент перемещен, но новое имя не сохранилось. Сейчас он находится здесь: %{name}, под старым именем"
+  fr: "L'élément a été déplacé, mais son nouveau nom n'a pas été enregistré. Il se trouve maintenant à %{name} avec son ancien nom"
+  ko: "항목은 이동했지만 새 이름이 저장되지 않았습니다. 현재 %{name}에 이전 이름으로 있습니다"

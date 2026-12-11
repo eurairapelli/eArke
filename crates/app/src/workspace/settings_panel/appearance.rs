@@ -87,7 +87,7 @@ pub(super) fn dark_style_options() -> [(DarkShade, Cow<'static, str>); 2] {
     [
         (DarkShade::Black, t!("settings.theme_dark")),
         (DarkShade::Gray, t!("settings.theme_gray")),
-}
+    ]
 }
 
 /// Which dark theme Dark and System use. It can be picked with Light too (for System later), and
@@ -129,6 +129,7 @@ pub(super) fn material(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyEleme
         Icon::Window,
         t!("settings.backdrop"),
         Some(t!("settings.backdrop_desc")),
+        None,
         choice(
             "material",
             &material_options(),

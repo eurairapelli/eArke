@@ -1,4 +1,4 @@
-﻿//! The rows about files and folders: what the list shows and how clicking and moving around
+//! The rows about files and folders: what the list shows and how clicking and moving around
 //! behave (Browsing), copying, moving and deleting (File operations), and the external copy and
 //! preview programs (Integration). The page's own state here is those programs' command lines.
 
@@ -18,15 +18,7 @@ use crate::settings::{NavScope, Settings, SettingsStore};
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme;
 
-/// "Show thumbnails"; network locations have a line of their own under it.
-pub(super) fn thumbnails(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElement {
-    card(
-        Icon::Image,
-        t!("settings.show_thumbnails"),
-        Some(t!("settings.show_thumbnails_desc")),
-        thumbnail_controls(p.s, cx),
-    )
-}
+/// A row with a switch for one on/off setting.
 macro_rules! on_off_row {
     ($name:ident, $icon:expr, $title:expr, $desc:expr, $id:literal, $field:ident) => {
         pub(super) fn $name(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
