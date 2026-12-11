@@ -1,4 +1,4 @@
-﻿//! Settings â€º Appearance: the theme (three tiles and the dark style under them), the accent's
+//! Settings â€º Appearance: the theme (three tiles and the dark style under them), the accent's
 //! swatches, the window background (material and tint in one card) and the background image,
 //! then the font, the interface's size and the list's density. The page's own state is the
 //! accent and image boxes, the image's thumbnail and the installed fonts.

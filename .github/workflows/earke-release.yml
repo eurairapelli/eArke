@@ -48,12 +48,16 @@ jobs:
       - name: Determine release tag
         id: meta
         shell: pwsh
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
           $version = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches.Groups[1].Value
-          $tag = "${{ inputs.tag }}"
+          $tag = $env:INPUT_TAG
           if (-not $tag) {
-            if ("${{ github.ref_type }}" -eq "tag") {
-              $tag = "${{ github.ref_name }}"
+            if ($env:REF_TYPE -eq "tag") {
+              $tag = $env:REF_NAME
             } else {
               $tag = "earke-v$version"
             }
@@ -65,9 +69,10 @@ jobs:
         shell: bash
         env:
           ARKE_REQUIRE_SETUP: "1"
+          ARCH: ${{ inputs.arch || 'x64' }}
         run: |
           rm -f .changeset/*.md
-          cargo xtask build stable --arch "${{ inputs.arch || 'x64' }}"
+          cargo xtask build stable --arch "$ARCH"
           ls -lh dist
 
       - name: Generate SHA256 checksums
@@ -82,8 +87,11 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
         run: |
-          $tag = "${{ steps.meta.outputs.tag }}"
+          $tag = $env:RELEASE_TAG
+          $version = $env:RELEASE_VERSION
           $files = Get-ChildItem dist\* | Where-Object { $_.Extension -in '.exe','.sha256','.md' } | Select-Object -ExpandProperty FullName
           $exists = $false
           try {
@@ -93,5 +101,5 @@ jobs:
           if ($exists) {
             gh release upload $tag @files --clobber
           } else {
-            gh release create $tag @files --title "eArke ${{ steps.meta.outputs.version }} ($tag)" --notes "Build oficial do eArke ($tag) gerado via GitHub Actions."
+            gh release create $tag @files --title "eArke $version ($tag)" --notes "Build oficial do eArke ($tag) gerado via GitHub Actions."
           }

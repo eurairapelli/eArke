@@ -1,4 +1,4 @@
-﻿//! File operations: copy, cut, paste, delete, rename, new folder.
+//! File operations: copy, cut, paste, delete, rename, new folder.
 //!
 //! The UI thread only decides what to do and handles the result. The work itself
 //! (IFileOperation, system clipboard) always runs on a background thread through `Shell`.

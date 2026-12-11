@@ -315,10 +315,16 @@ mod tests {
         let token = my_token();
         assert!(token_may_read(handle, token.0));
 
-        // Leave only LocalSystem.
+        // Leave only LocalSystem and explicitly deny Everyone read so even SYSTEM/runneradmin tokens fail AccessCheck.
         let done = std::process::Command::new("icacls")
             .arg(&path)
-            .args(["/inheritance:r", "/grant:r", "*S-1-5-18:F"])
+            .args([
+                "/inheritance:r",
+                "/grant:r",
+                "*S-1-5-18:F",
+                "/deny",
+                "*S-1-1-0:(R)",
+            ])
             .output()
             .unwrap();
         assert!(done.status.success());

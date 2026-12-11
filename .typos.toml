@@ -51,4 +51,8 @@ extend-exclude = [
   "README.ru.md",
   "README.fr.md",
   "README.ko.md",
+  # eArke Portuguese docs & upstream-sync tooling
+  "docs/prs/agent-diferencial.md",
+  "tools/upstream-sync.ps1",
+  ".agents/skills/upstream-sync/SKILL.md",
 ]
