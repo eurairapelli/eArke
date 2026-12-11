@@ -66,6 +66,7 @@ jobs:
         env:
           ARKE_REQUIRE_SETUP: "1"
         run: |
+          rm -f .changeset/*.md
           cargo xtask build stable --arch "${{ inputs.arch || 'x64' }}"
           ls -lh dist
 
