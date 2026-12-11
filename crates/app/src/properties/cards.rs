@@ -232,7 +232,10 @@ fn check_row(
         .into_any_element()
 }
 
-/// The color of a category in the space bar: the color its kind of file has in the list.
+/// The color of a category in the space bar. The file-type hues stay recognizable, but are mixed
+/// toward the paper: a bar of seven full-strength glyph colors was the only rainbow in the app.
+/// The largest category is drawn in the accent instead (see [`Properties::space_card`]), so one
+/// piece leads and the rest sit behind it.
 fn category_color(category: Category) -> gpui::Rgba {
     let kind = match category {
         Category::Code => FileKind::Code,
@@ -243,7 +246,8 @@ fn category_color(category: Category) -> gpui::Rgba {
         Category::Archives => FileKind::Archive,
         Category::Other => return theme::text_subtle(),
     };
-    theme::file_glyph(kind).map_or_else(theme::text_subtle, |(_, color)| color)
+    let base = theme::file_glyph(kind).map_or_else(theme::text_subtle, |(_, color)| color);
+    theme::blend(base, theme::paper(), 0.30)
 }
 
 fn category_name(category: Category) -> String {
@@ -601,6 +605,14 @@ impl Properties {
             return self.space_card_counting();
         };
         let total = view.total.max(1) as f32;
+        let lead = view.categories.first().map(|(category, _)| *category);
+        let color = |category: Category| {
+            if Some(category) == lead {
+                theme::signal()
+            } else {
+                category_color(category)
+            }
+        };
         let mut bar = div()
             .id("props-space-bar")
             .debug_selector(|| "props-space-bar".to_owned())
@@ -615,7 +627,7 @@ impl Properties {
                 div()
                     .h_full()
                     .w(relative(*bytes as f32 / total))
-                    .bg(category_color(*category)),
+                    .bg(color(*category)),
             );
         }
         let mut legend = div()
@@ -635,7 +647,7 @@ impl Properties {
                             .size(theme::scaled_px(8.))
                             .flex_none()
                             .rounded(theme::R_FULL)
-                            .bg(category_color(*category)),
+                            .bg(color(*category)),
                     )
                     .child(
                         div()

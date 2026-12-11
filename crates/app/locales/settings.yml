@@ -4717,3 +4717,169 @@ filter.contents_configure:
   ru: "Настроить индексируемые папки и расширения…"
   fr: "Configurer les dossiers et extensions indexés…"
   ko: "색인할 폴더 및 확장자 설정…"
+
+settings.icon_style:
+  en: "File and folder icons"
+  zh-TW: "檔案與資料夾圖示"
+  zh-CN: "文件和文件夹图标"
+  de: "Datei- und Ordnersymbole"
+  es: "Iconos de archivos y carpetas"
+  pt-BR: "Ícones de arquivos e pastas"
+  ja: "ファイルとフォルダーのアイコン"
+  ru: "Значки файлов и папок"
+  fr: "Icônes des fichiers et dossiers"
+  ko: "파일 및 폴더 아이콘"
+settings.icon_style_desc:
+  en: "The look of the items in the list"
+  zh-TW: "清單中的項目外觀"
+  zh-CN: "列表中项目的外观"
+  de: "Das Aussehen der Elemente in der Liste"
+  es: "El aspecto de los elementos de la lista"
+  pt-BR: "A aparência dos itens na lista"
+  ja: "一覧の項目の見た目"
+  ru: "Внешний вид элементов в списке"
+  fr: "L'apparence des éléments dans la liste"
+  ko: "목록의 항목 모양"
+settings.icon_style_arke:
+  en: "Arke"
+  zh-TW: "Arke"
+  zh-CN: "Arke"
+  de: "Arke"
+  es: "Arke"
+  pt-BR: "Arke"
+  ja: "Arke"
+  ru: "Arke"
+  fr: "Arke"
+  ko: "Arke"
+settings.icon_style_win10:
+  en: "Windows 10"
+  zh-TW: "Windows 10"
+  zh-CN: "Windows 10"
+  de: "Windows 10"
+  es: "Windows 10"
+  pt-BR: "Windows 10"
+  ja: "Windows 10"
+  ru: "Windows 10"
+  fr: "Windows 10"
+  ko: "Windows 10"
+settings.icon_style_win11:
+  en: "Windows 11"
+  zh-TW: "Windows 11"
+  zh-CN: "Windows 11"
+  de: "Windows 11"
+  es: "Windows 11"
+  pt-BR: "Windows 11"
+  ja: "Windows 11"
+  ru: "Windows 11"
+  fr: "Windows 11"
+  ko: "Windows 11"
+settings.icon_style_linux:
+  en: "Linux (Adwaita)"
+  zh-TW: "Linux (Adwaita)"
+  zh-CN: "Linux (Adwaita)"
+  de: "Linux (Adwaita)"
+  es: "Linux (Adwaita)"
+  pt-BR: "Linux (Adwaita)"
+  ja: "Linux (Adwaita)"
+  ru: "Linux (Adwaita)"
+  fr: "Linux (Adwaita)"
+  ko: "Linux (Adwaita)"
+settings.text_scale:
+  en: Text size
+  zh-TW: 文字大小
+  zh-CN: 文字大小
+  de: Textgröße
+  es: Tamaño del texto
+  pt-BR: Tamanho do texto
+  ja: 文字サイズ
+  ru: Размер шрифта
+  fr: Taille du texte
+  ko: 텍스트 크기
+settings.text_scale_desc:
+  en: Scales text only; the interface keeps its own scale.
+  zh-TW: 只縮放文字，介面維持自己的縮放比例。
+  zh-CN: 只缩放文字，界面保持自己的缩放比例。
+  de: Skaliert nur den Text; die Oberfläche behält ihren eigenen Maßstab.
+  es: Escala solo el texto; la interfaz mantiene su propia escala.
+  pt-BR: Escala apenas o texto; a interface mantém a própria escala.
+  ja: 文字だけを拡大し、インターフェイスは独自の拡大率を保ちます。
+  ru: Масштабирует только текст, интерфейс сохраняет свой масштаб.
+  fr: Met uniquement le texte à l'échelle ; l'interface garde sa propre échelle.
+  ko: 텍스트만 확대하며 인터페이스는 자체 배율을 유지합니다.
+settings.phone_storages:
+  en: "Phone storages"
+  zh-TW: "手機儲存空間"
+  zh-CN: "手机存储空间"
+  de: "Telefonspeicher"
+  es: "Almacenamientos del teléfono"
+  pt-BR: "Armazenamentos do celular"
+  ja: "スマートフォンのストレージ"
+  ru: "Хранилища телефона"
+  fr: "Stockages du téléphone"
+  ko: "휴대폰 저장소"
+settings.phone_storages_desc:
+  en: "Copies to a phone's root go to the storage last chosen for it"
+  zh-TW: "複製到手機根目錄時，會使用上次為它選擇的儲存空間"
+  zh-CN: "复制到手机根目录时，会使用上次为它选择的存储空间"
+  de: "Kopien in das Stammverzeichnis eines Telefons gehen in den zuletzt dafür gewählten Speicher"
+  es: "Las copias a la raíz de un teléfono van al almacenamiento elegido por última vez para él"
+  pt-BR: "Cópias para a raiz de um celular vão para o armazenamento escolhido por último para ele"
+  ja: "スマートフォンのルートへのコピーは、最後に選んだストレージに保存されます"
+  ru: "Копии в корень телефона идут в хранилище, выбранное для него последним"
+  fr: "Les copies vers la racine d'un téléphone vont dans le stockage choisi en dernier pour lui"
+  ko: "휴대폰 루트로 복사하면 마지막으로 선택한 저장소로 저장됩니다"
+settings.phone_storages_none:
+  en: "No storage chosen yet"
+  zh-TW: "尚未選擇儲存空間"
+  zh-CN: "尚未选择存储空间"
+  de: "Noch kein Speicher gewählt"
+  es: "Aún no se ha elegido ningún almacenamiento"
+  pt-BR: "Nenhum armazenamento escolhido ainda"
+  ja: "ストレージはまだ選ばれていません"
+  ru: "Хранилище еще не выбрано"
+  fr: "Aucun stockage choisi pour l'instant"
+  ko: "아직 선택한 저장소가 없습니다"
+settings.phone_storages_forget:
+  en: "Forget all"
+  zh-TW: "全部忘記"
+  zh-CN: "全部忘记"
+  de: "Alle vergessen"
+  es: "Olvidar todo"
+  pt-BR: "Esquecer tudo"
+  ja: "すべて忘れる"
+  ru: "Забыть все"
+  fr: "Tout oublier"
+  ko: "모두 잊기"
+settings.smooth_scroll:
+  en: "Smooth scrolling"
+  zh-TW: "平滑捲動"
+  zh-CN: "平滑滚动"
+  de: "Weiches Scrollen"
+  es: "Desplazamiento suave"
+  pt-BR: "Rolagem suave"
+  ja: "スムーズスクロール"
+  ru: "Плавная прокрутка"
+  fr: "Défilement fluide"
+  ko: "부드러운 스크롤"
+settings.smooth_scroll_desc:
+  en: "The mouse wheel glides the list instead of jumping; touchpads keep their own scrolling."
+  zh-TW: "滑鼠滾輪讓清單滑動而不是跳躍；觸控板維持原有捲動。"
+  zh-CN: "鼠标滚轮让列表滑动而不是跳跃；触控板保持原有滚动。"
+  de: "Das Mausrad lässt die Liste gleiten, statt zu springen; Touchpads behalten ihr Scrollen."
+  es: "La rueda del ratón desliza la lista en vez de saltar; los touchpads mantienen su desplazamiento."
+  pt-BR: "A roda do mouse desliza a lista em vez de saltar; os touchpads mantêm a rolagem."
+  ja: "マウスホイールで一覧が跳ばずに滑らかに動きます。タッチパッドはそのままです。"
+  ru: "Колесо мыши плавно прокручивает список, а не перескакивает; тачпады прокручивают как раньше."
+  fr: "La molette fait glisser la liste au lieu de sauter ; les pavés tactiles gardent leur défilement."
+  ko: "마우스 휠로 목록이 튀지 않고 부드럽게 움직입니다. 터치패드는 그대로입니다."
+settings.theme_windows:
+  en: Explorer
+  zh-TW: "檔案總管"
+  zh-CN: "文件资源管理器"
+  de: Explorer
+  es: "Explorador de archivos"
+  pt-BR: "Explorador de Arquivos"
+  ja: "エクスプローラー"
+  ru: "Проводник"
+  fr: "Explorateur de fichiers"
+  ko: "탐색기"

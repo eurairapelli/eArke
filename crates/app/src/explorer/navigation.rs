@@ -61,6 +61,9 @@ impl Explorer {
     /// The folder's name for its tab: the folder name (`C:\` for drive roots, the share name for
     /// `\server\share`), or the name given to a mapped drive or network place.
     pub(crate) fn folder_title(&self) -> SharedString {
+        if let Some(title) = self.archive_title() {
+            return title;
+        }
         match self.display_path() {
             Some(p) => crate::place_names::shown_name(&self.display.place_names, p)
                 .unwrap_or_else(|| tab_title_for(p))
@@ -203,18 +206,32 @@ impl Explorer {
         // A network location was opened, so the NAS is awake and global search can refresh its
         // index.
         crate::global_search::GlobalSearch::wake(&path, cx);
-        // Before the request: the listing is sorted the way the target folder is shown.
-        let folder_view = self.folder_view_on_navigate(&path, kind, cx);
-        let generation = self.dir_service.navigate(
-            path.clone(),
-            ListOptions {
-                sort: self.list_sort(),
-                show_hidden: self.display.show_hidden,
-                watch: true,
-                follow_shortcut: !self.shortcut_targets.iter().any(|t| same_folder(t, &path)),
-            },
-        );
-        self.retry_token += 1;
+        // Before the request: the listing is sorted the way the target folder is shown. An
+        // archive's contents are a virtual folder: no per-folder view memory, no directory
+        // service, and the listing runs here (#515).
+        let archive = self.archive_target(&path);
+        let folder_view = if archive.is_some() {
+            super::folder_view::PendingView::default()
+        } else {
+            self.folder_view_on_navigate(&path, kind, cx)
+        };
+        let (generation, archive) = if let Some(target) = archive {
+            self.retry_token += 1;
+            (self.retry_token, Some(target))
+        } else {
+            self.archive = None;
+            let generation = self.dir_service.navigate(
+                path.clone(),
+                ListOptions {
+                    sort: self.list_sort(),
+                    show_hidden: self.display.show_hidden,
+                    watch: true,
+                    follow_shortcut: !self.shortcut_targets.iter().any(|t| same_folder(t, &path)),
+                },
+            );
+            self.retry_token += 1;
+            (generation, None)
+        };
         if kind != NavKind::Refresh {
             // Navigated away via the sidebar or a path bar dropdown: drop the path input.
             self.path_bar.editing = false;
@@ -234,15 +251,20 @@ impl Explorer {
             // So does Quick Look: left open, it would pop up again over the new folder.
             self.close_quick_look(cx);
         }
-        self.probe_disc(&path, cx);
+        if archive.is_none() {
+            self.probe_disc(&path, cx);
+        }
         self.pending = Some(PendingNav {
             generation,
-            path,
+            path: path.clone(),
             kind,
             select,
             folder_view,
             fresh: false,
         });
+        if let Some(target) = archive {
+            self.start_archive_listing(target, generation, cx);
+        }
         self.typeahead.reset();
         self.loading_task = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(LOADING_DELAY).await;

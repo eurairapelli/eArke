@@ -20,6 +20,7 @@ path = "src/main.rs"
 
 [dependencies]
 arke-core.workspace = true
+arke-formats.workspace = true
 arke-notes.workspace = true
 arke-platform.workspace = true
 arke-remote.workspace = true
@@ -34,6 +35,10 @@ rust-i18n.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+sha1.workspace = true
+md-5.workspace = true
+regex.workspace = true
+id3.workspace = true
 minisign-verify.workspace = true
 # HWND of the GPUI window, so shell dialogs are owned by it
 raw-window-handle = "0.6"

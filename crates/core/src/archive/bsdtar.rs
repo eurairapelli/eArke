@@ -18,6 +18,7 @@
 use super::system::system_dir;
 use super::{
     ArchiveError, ArchiveKind, ArchiveListing, ExtractOptions, ExtractSummary, SystemReaderError,
+    display_name,
 };
 use std::fs::{self, File};
 use std::io::{self, Read, Seek};
@@ -269,6 +270,46 @@ fn status_error(kind: ArchiveKind, code: i32, message: String) -> Option<Archive
 }
 
 /// Lists through tar.exe, stopping (and killing it) at item `max`.
+/// Extracts one entry by its displayed path through tar.exe's pax stream, stopping at it.
+pub(super) fn extract_entry(
+    tar_exe: &Path,
+    _kind: ArchiveKind,
+    archive: &Path,
+    entry: &str,
+    dest: &Path,
+    decode_legacy: &dyn Fn(&[u8]) -> String,
+) -> Result<bool, ArchiveError> {
+    let mut decoder = Decoder::spawn(tar_exe, archive)?;
+    let mut stream = tar::Archive::new(&mut decoder.stdout);
+    let entries = stream
+        .entries()
+        .map_err(|source| ArchiveError::NotTar { source })?;
+    for file in entries {
+        let mut file = file.map_err(|source| ArchiveError::CorruptTar { source })?;
+        if file.header().entry_type() == tar::EntryType::Directory
+            || display_name(&file.path_bytes(), decode_legacy) != entry
+        {
+            continue;
+        }
+        if let Some(parent) = dest.parent() {
+            fs::create_dir_all(parent).map_err(|source| ArchiveError::Create {
+                path: parent.to_path_buf(),
+                source,
+            })?;
+        }
+        let mut out = File::create(dest).map_err(|source| ArchiveError::Create {
+            path: dest.to_path_buf(),
+            source,
+        })?;
+        io::copy(&mut file, &mut out).map_err(|source| ArchiveError::Read {
+            path: dest.to_path_buf(),
+            source,
+        })?;
+        return Ok(true);
+    }
+    Ok(false)
+}
+
 pub(super) fn list(
     tar: &Path,
     kind: ArchiveKind,

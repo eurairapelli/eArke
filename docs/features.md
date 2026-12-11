@@ -83,6 +83,16 @@ used. Feedback in [issues](https://github.com/Koimsurai/Arke/issues) is welcome.
   a file opens with, SHA-256 and unblocking downloaded files. Windows' own is one click away. A whole
   drive is counted in seconds, from the search index or, with the search service, from the drive's
   file table the way WizTree does.
+- Checksums from the context menu: copy SHA-256, SHA-1 or MD5 for the selection (just the hash for
+  one file, `hash  name` lines for several), and check a list from a `.sha256`, `.sha1` or `.md5`
+  file or the clipboard; mismatches are listed one by one.
+- Find duplicate files in the folder shown (subfolders too): same name and size first, then
+  SHA-256. The dialog groups them, lets you keep one per group, and deletes the rest to the
+  Recycle Bin. Hardlinks are left out, since deleting one frees no space.
+- Batch rename from the context menu: find and replace (plain or regular expression), a new-name
+  format with `{name}`, `{ext}`, `{n}` and `{date}`, numbering, a live preview, and named presets.
+  `{date}` is a photo's EXIF or an audio file's ID3 date when there is one, else the modified
+  date.
 
 ## Places
 
@@ -109,7 +119,8 @@ used. Feedback in [issues](https://github.com/Koimsurai/Arke/issues) is welcome.
   [what it changes](system-changes.md#open-folders-in-arke).
 - Launchers and scripts (Listary, ALTRun, AutoHotkey, PowerShell) can read Arke's windows, tabs and
   selection, search the whole computer and open folders through one JSON interface
-  ([integration](integration.md)).
+  ([integration](integration.md)). Programs of your own can also be added to the context menu from
+  `%APPDATA%\Arke\commands.json`, running without a shell.
 - Updates download quietly in the background and install the next time Arke restarts, never while
   files are being copied and never over a metered connection.
 - Quiet when idle: nothing on screen changing means nothing redrawn, minimized included. Folder sizes,

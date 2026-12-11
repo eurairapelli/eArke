@@ -4,10 +4,13 @@
 
 use std::borrow::Cow;
 
+use arke_core::filetype::FileKind;
 use gpui::{AnyElement, ClickEvent, Context, Entity, Focusable as _, Window, div, prelude::*};
 use rust_i18n::t;
 
-use super::rows::{card, choice, command_field, set, sub_row, sub_row_with, switch, text_button};
+use super::rows::{
+    Ui, card, choice, command_field, set, sub_row, sub_row_with, switch, text_button,
+};
 use super::{Page, SettingsPanel};
 use crate::assets::Icon;
 use crate::explorer::drop_policy::DragDefault;
@@ -42,7 +45,7 @@ macro_rules! on_off_line {
     };
 }
 
-// Browsing › Shown items: hidden items with what else counts as hidden, then the rest.
+// Browsing â€º Shown items: hidden items with what else counts as hidden, then the rest.
 on_off_row!(
     show_hidden,
     Icon::EyeOff,
@@ -125,7 +128,113 @@ fn thumbnail_controls(s: &Settings, cx: &mut Context<SettingsPanel>) -> AnyEleme
         .into_any_element()
 }
 
-// Browsing › Clicking and navigating.
+/// The storages remembered for phones, and a way to forget them.
+pub(super) fn phone_storages(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElement {
+    let names =
+        p.s.phone_storages
+            .values()
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .join(", ");
+    card(
+        Icon::Drive,
+        t!("settings.phone_storages"),
+        Some(t!("settings.phone_storages_desc")),
+        div()
+            .flex()
+            .items_center()
+            .gap(theme::s_12())
+            .child(div().flex_1().min_w_0().truncate().child(names))
+            .child(text_button(
+                "forget-phone-storages",
+                t!("settings.phone_storages_forget"),
+                cx.listener(|_, _: &ClickEvent, _, cx| {
+                    SettingsStore::global(cx).update(cx, |store, cx| {
+                        store.update(|settings| settings.phone_storages.clear(), cx);
+                    });
+                }),
+            ))
+            .into_any_element(),
+    )
+}
+
+/// "File and folder icons": choice + live preview of folder and file.
+pub(super) fn icon_style(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::Folder,
+        t!("settings.icon_style"),
+        Some(t!("settings.icon_style_desc")),
+        icon_style_body(p.s, p.ui),
+    )
+}
+
+/// File and folder icon set: the choice, with one folder and one file in that set below it.
+fn icon_style_body(s: &Settings, ui: &Ui) -> AnyElement {
+    div()
+        .flex()
+        .flex_col()
+        .gap(theme::s_12())
+        .child(choice(
+            "icon-style",
+            &[
+                (
+                    crate::theme::FileIconStyle::Arke,
+                    t!("settings.icon_style_arke"),
+                ),
+                (
+                    crate::theme::FileIconStyle::Windows10,
+                    t!("settings.icon_style_win10"),
+                ),
+                (
+                    crate::theme::FileIconStyle::Windows11,
+                    t!("settings.icon_style_win11"),
+                ),
+                (
+                    crate::theme::FileIconStyle::Linux,
+                    t!("settings.icon_style_linux"),
+                ),
+            ],
+            s.icon_style,
+            |st, value| st.icon_style = value,
+            ui,
+        ))
+        .child(
+            div()
+                .flex()
+                .items_end()
+                .gap(theme::s_16())
+                .child(icon_preview(s.icon_style, FileKind::Folder))
+                .child(icon_preview(s.icon_style, FileKind::Text)),
+        )
+        .into_any_element()
+}
+
+fn icon_preview(style: crate::theme::FileIconStyle, kind: FileKind) -> AnyElement {
+    let label = if kind == FileKind::Folder {
+        t!("type.folder")
+    } else {
+        t!("type.file")
+    };
+    div()
+        .flex()
+        .flex_col()
+        .items_center()
+        .gap(theme::s_4())
+        .child(crate::explorer::kind_icon_in(
+            style,
+            kind,
+            theme::scaled_px(48.),
+        ))
+        .child(
+            div()
+                .text_size(theme::fs_12())
+                .text_color(theme::text_muted())
+                .child(label),
+        )
+        .into_any_element()
+}
+
+// Browsing â€º Clicking and navigating.
 on_off_row!(
     single_click,
     Icon::ArrowRight,
@@ -212,7 +321,7 @@ on_off_row!(
     preview_pane
 );
 
-// File operations › Copy and move.
+// File operations â€º Copy and move.
 
 /// What a drag with no key held does.
 pub(super) fn drag_default_options() -> [(DragDefault, Cow<'static, str>); 2] {
@@ -264,7 +373,7 @@ on_off_row!(
     verify_copies
 );
 
-// File operations › Delete and rename.
+// File operations â€º Delete and rename.
 on_off_row!(
     fast_recycle,
     Icon::Bolt,
@@ -290,7 +399,7 @@ on_off_row!(
     warn_extension_change
 );
 
-// Integration › Other programs.
+// Integration â€º Other programs.
 
 /// What the external copy program's empty field shows: its syntax by example (`external.rs`).
 pub(super) const COPY_PLACEHOLDER: &str = "program.exe {op} {sources} {dest}";

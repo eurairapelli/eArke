@@ -113,6 +113,28 @@ impl Explorer {
                 self.select_in_folder(&dir, names, cx);
             }
             AppEvent::Search(results) => self.handle_search(results, cx),
+            AppEvent::ArchiveListing {
+                generation,
+                path,
+                file,
+                kind,
+                folder,
+                result,
+            } => {
+                self.handle_archive_listing(generation, path, file, kind, folder, result, cx);
+            }
+            AppEvent::ArchiveEdited {
+                file,
+                folder,
+                rename,
+                result,
+            } => self.archive_edited(file, folder, rename, result, cx),
+            AppEvent::PhoneImportDone { job, result } => self.phone_import_done(job, result, cx),
+            AppEvent::ChecksumsDone { job, result } => self.checksums_done(job, result, cx),
+            AppEvent::DuplicatesFound { job, result } => self.duplicates_done(job, result, cx),
+            AppEvent::BatchRenameDates { token, dates } => {
+                self.batch_rename_dates(token, dates, cx);
+            }
             AppEvent::ClipboardSet {
                 result,
                 cut,
@@ -126,6 +148,49 @@ impl Explorer {
                 follow,
             } => self.handle_op_finished(verb, result, *follow, cx),
             AppEvent::ConflictAsk(ask) => self.handle_conflict_ask(ask, cx),
+            AppEvent::PhoneStorages {
+                op,
+                follow,
+                root,
+                result,
+            } => {
+                let remembered = crate::settings::SettingsStore::global(cx)
+                    .read(cx)
+                    .settings
+                    .phone_storages
+                    .get(&root.host)
+                    .cloned();
+                match result {
+                    Ok(storages) if storages.is_empty() => {
+                        self.error = Some(t!("phone.storage_none").into_owned());
+                    }
+                    Ok(mut storages) if storages.len() == 1 => {
+                        let dest = root.join(&storages.remove(0)).to_path();
+                        self.run_op(super::ops::into_dest(op, dest), *follow, cx);
+                    }
+                    Ok(storages)
+                        if remembered
+                            .as_ref()
+                            .is_some_and(|name| storages.contains(name)) =>
+                    {
+                        let dest = root
+                            .join(remembered.as_deref().unwrap_or_default())
+                            .to_path();
+                        self.run_op(super::ops::into_dest(op, dest), *follow, cx);
+                    }
+                    Ok(storages) => {
+                        self.phone_storage_ask.push(super::ops::PhoneStorageAsk {
+                            op,
+                            follow: *follow,
+                            root,
+                            storages,
+                            selected: 0,
+                        });
+                    }
+                    Err(err) => self.error = Some(err),
+                }
+                cx.notify();
+            }
             AppEvent::Notice(Ok(msg)) => {
                 self.notice.text = Some(msg);
                 cx.notify();
@@ -441,7 +506,7 @@ impl Explorer {
     }
 
     /// The folder asked for can't be listed: stay put and say why (or show the error page).
-    fn list_failed(
+    pub(super) fn list_failed(
         &mut self,
         path: PathBuf,
         error: String,
@@ -571,7 +636,12 @@ impl Explorer {
     }
 
     /// Returns whether the history recorded a step (a new folder, not back, forward or refresh).
-    fn commit_navigation(&mut self, pending: PendingNav, path: &Path, sorted_by: SortSpec) -> bool {
+    pub(super) fn commit_navigation(
+        &mut self,
+        pending: PendingNav,
+        path: &Path,
+        sorted_by: SortSpec,
+    ) -> bool {
         self.failed = None;
         let previous = self.model.as_ref().map(|m| m.path.clone());
         // Where the pane was: the page over it, else the folder.

@@ -1851,6 +1851,17 @@ col.dimensions:
   ru: "Размеры"
   fr: "Dimensions"
   ko: "치수"
+col.tags:
+  en: Tags
+  zh-TW: 標籤
+  zh-CN: 标签
+  de: Tags
+  es: Etiquetas
+  pt-BR: Etiquetas
+  ja: タグ
+  ru: "Метки"
+  fr: "Étiquettes"
+  ko: "태그"
 col.sort_hint:
   en: "Shift+click to also sort by this"
   zh-TW: "Shift+按一下：同時依此排序"
@@ -2060,6 +2071,94 @@ list.failed_edit:
   ru: "Изменить путь (Ctrl+L)"
   fr: "Modifier le chemin (Ctrl+L)"
   ko: "경로 편집 (Ctrl+L)"
+archive.read_only:
+  en: "Only zip archives can be changed here: extract this archive to change its contents"
+  zh-TW: "這裡只能修改 zip 壓縮檔：請先解壓縮此壓縮檔再修改內容"
+  zh-CN: "这里只能修改 zip 压缩包：请先解压此压缩包再修改内容"
+  de: "Nur ZIP-Archive lassen sich hier ändern: dieses Archiv zum Ändern entpacken"
+  es: "Aquí solo se pueden cambiar los archivos zip: extraiga este archivo comprimido para cambiar su contenido"
+  pt-BR: "Aqui só é possível alterar arquivos zip: extraia este arquivo para alterar o conteúdo"
+  ja: "ここで変更できるのは zip アーカイブだけです。内容を変更するにはこのアーカイブを展開してください"
+  ru: "Здесь можно изменять только zip-архивы: распакуйте этот архив, чтобы изменить его содержимое"
+  fr: "Seuls les fichiers zip peuvent être modifiés ici : extrayez cette archive pour en changer le contenu"
+  ko: "여기서는 zip 압축 파일만 변경할 수 있습니다. 내용을 바꾸려면 이 압축 파일의 압축을 푸세요"
+archive.delete_one:
+  en: "“%{name}” will be deleted from “%{archive}”. This can't be undone."
+  zh-TW: "「%{name}」會從「%{archive}」刪除，無法復原。"
+  zh-CN: "“%{name}”将从“%{archive}”中删除，无法恢复。"
+  de: "„%{name}“ wird aus „%{archive}“ gelöscht. Dies kann nicht rückgängig gemacht werden."
+  es: "“%{name}” se eliminará de “%{archive}”. Esta acción no se puede deshacer."
+  pt-BR: "“%{name}” será excluído de “%{archive}”. Isso não pode ser desfeito."
+  ja: "「%{name}」を「%{archive}」から削除します。この操作は元に戻せません。"
+  ru: "Элемент «%{name}» будет удален из «%{archive}». Это нельзя отменить."
+  fr: "« %{name} » sera supprimé de « %{archive} ». Cette action est irréversible."
+  ko: "“%{name}”이(가) “%{archive}”에서 삭제됩니다. 이 작업은 되돌릴 수 없습니다."
+archive.delete_many:
+  en: "%{count} items will be deleted from “%{archive}”. This can't be undone."
+  zh-TW: "%{count} 個項目會從「%{archive}」刪除，無法復原。"
+  zh-CN: "%{count} 个项目将从“%{archive}”中删除，无法恢复。"
+  de: "%{count} Elemente werden aus „%{archive}“ gelöscht. Dies kann nicht rückgängig gemacht werden."
+  es: "%{count} elementos se eliminarán de “%{archive}”. Esta acción no se puede deshacer."
+  pt-BR: "%{count} itens serão excluídos de “%{archive}”. Isso não pode ser desfeito."
+  ja: "%{count} 個の項目を「%{archive}」から削除します。この操作は元に戻せません。"
+  ru: "Элементы (%{count}) будут удалены из «%{archive}». Это нельзя отменить."
+  fr: "%{count} éléments seront supprimés de « %{archive} ». Cette action est irréversible."
+  ko: "항목 %{count}개가 “%{archive}”에서 삭제됩니다. 이 작업은 되돌릴 수 없습니다."
+archive.paste_virtual:
+  en: "Virtual files can't be pasted into an archive: copy them to a folder first"
+  zh-TW: "虛擬檔案無法貼到壓縮檔中：請先複製到資料夾"
+  zh-CN: "虚拟文件无法粘贴到压缩包中：请先复制到文件夹"
+  de: "Virtuelle Dateien lassen sich nicht in ein Archiv einfügen: zuerst in einen Ordner kopieren"
+  es: "Los archivos virtuales no se pueden pegar en un archivo comprimido: cópielos primero en una carpeta"
+  pt-BR: "Arquivos virtuais não podem ser colados em um arquivo compactado: copie-os para uma pasta primeiro"
+  ja: "仮想ファイルはアーカイブに貼り付けられません。先にフォルダーへコピーしてください"
+  ru: "Виртуальные файлы нельзя вставить в архив: сначала скопируйте их в папку"
+  fr: "Les fichiers virtuels ne peuvent pas être collés dans une archive : copiez-les d'abord dans un dossier"
+  ko: "가상 파일은 압축 파일에 붙여넣을 수 없습니다. 먼저 폴더에 복사하세요"
+archive.entry_missing:
+  en: "“%{name}” is no longer in the archive"
+  zh-TW: "「%{name}」已不在壓縮檔中"
+  zh-CN: "“%{name}”已不在压缩包中"
+  de: "„%{name}“ ist nicht mehr im Archiv"
+  es: "“%{name}” ya no está en el archivo"
+  pt-BR: "“%{name}” não está mais no arquivo"
+  ja: "「%{name}」はアーカイブにありません"
+  ru: "«%{name}» больше нет в архиве"
+  fr: "« %{name} » n'est plus dans l'archive"
+  ko: "“%{name}”이(가) 더 이상 압축 파일에 없습니다"
+list.failed_denied_hint:
+  en: "Windows doesn't allow Arke to open this folder. Its permissions can be changed in Properties, or open it in File Explorer to continue with Windows' prompt."
+  zh-TW: "Windows 不允許 Arke 開啟此資料夾。可在「屬性」中變更權限，或在檔案總管中開啟並依 Windows 提示繼續。"
+  zh-CN: "Windows 不允许 Arke 打开此文件夹。可在“属性”中更改权限，或在文件资源管理器中打开并按 Windows 提示继续。"
+  de: "Windows erlaubt Arke nicht, diesen Ordner zu öffnen. Die Berechtigungen lassen sich in den Eigenschaften ändern; alternativ im Datei-Explorer öffnen und der Windows-Abfrage folgen."
+  es: "Windows no permite que Arke abra esta carpeta. Los permisos se pueden cambiar en Propiedades, o ábrala en el Explorador de archivos y siga el aviso de Windows."
+  pt-BR: "O Windows não permite que o Arke abra esta pasta. As permissões podem ser alteradas em Propriedades, ou abra-a no Explorador de Arquivos e siga o aviso do Windows."
+  ja: "Windows が Arke にこのフォルダーを開くことを許可していません。プロパティでアクセス許可を変更するか、エクスプローラーで開いて Windows の確認に従ってください。"
+  ru: "Windows не разрешает Arke открыть эту папку. Права можно изменить в «Свойствах» или открыть папку в Проводнике и продолжить по запросу Windows."
+  fr: "Windows n'autorise pas Arke à ouvrir ce dossier. Les autorisations se modifient dans Propriétés, ou ouvrez-le dans l'Explorateur de fichiers et suivez l'invite de Windows."
+  ko: "Windows에서 Arke가 이 폴더를 열도록 허용하지 않습니다. 속성에서 권한을 변경하거나 파일 탐색기에서 열어 Windows 안내를 따르세요."
+list.failed_properties:
+  en: Properties
+  zh-TW: 屬性
+  zh-CN: 属性
+  de: Eigenschaften
+  es: Propiedades
+  pt-BR: Propriedades
+  ja: プロパティ
+  ru: "Свойства"
+  fr: "Propriétés"
+  ko: "속성"
+list.failed_explorer:
+  en: Open in File Explorer
+  zh-TW: 在檔案總管中開啟
+  zh-CN: 在文件资源管理器中打开
+  de: Im Datei-Explorer öffnen
+  es: Abrir en el Explorador de archivos
+  pt-BR: Abrir no Explorador de Arquivos
+  ja: エクスプローラーで開く
+  ru: "Открыть в Проводнике"
+  fr: "Ouvrir dans l’Explorateur de fichiers"
+  ko: "파일 탐색기에서 열기"
 list.cannot_show:
   en: This location can't be shown
   zh-TW: 無法顯示這個位置

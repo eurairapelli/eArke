@@ -29,6 +29,10 @@ pub(crate) struct SavedWorkspace {
     /// The tab that was active when it was saved.
     #[serde(default)]
     pub(crate) active: usize,
+    /// Keep the workspace in step with the open tabs while it is shown, and before another one
+    /// replaces them (#1064). Off: a snapshot that only changes when updated by hand.
+    #[serde(default)]
+    pub(crate) live: bool,
 }
 
 /// Why a name can't be used. Display is the localized message shown under the name field.
@@ -108,16 +112,29 @@ impl Workspaces {
             return Err(NameProblem::Empty);
         }
         let tabs: Vec<SessionTab> = tabs.into_iter().filter(|t| !t.panes.is_empty()).collect();
+        let live = self
+            .list
+            .iter()
+            .find(|w| same_name(&w.name, &name))
+            .is_some_and(|w| w.live);
         let saved = SavedWorkspace {
             active: active.min(tabs.len().saturating_sub(1)),
             name: name.clone(),
             tabs,
+            live,
         };
         match self.list.iter_mut().find(|w| same_name(&w.name, &name)) {
             Some(old) => *old = saved,
             None => self.list.push(saved),
         }
         Ok(name)
+    }
+
+    /// Sets whether the workspace stays in step with the open tabs (#1064).
+    pub(crate) fn set_live(&mut self, name: &str, live: bool) {
+        if let Some(w) = self.list.iter_mut().find(|w| same_name(&w.name, name)) {
+            w.live = live;
+        }
     }
 
     /// Renames `from` to `to`. Changing only the case of a name is allowed.
@@ -421,6 +438,32 @@ mod tests {
         let x = w.get("x").unwrap();
         assert_eq!(x.tabs, vec![tab(&[r"C:\a"])]);
         assert_eq!(x.active, 0);
+    }
+
+    #[test]
+    fn live_workspaces_keep_the_flag() {
+        let mut w = Workspaces::default();
+        w.save("Work", vec![tab(&[r"C:\a"])], 0).unwrap();
+        assert!(!w.get("Work").unwrap().live, "a snapshot by default");
+        w.set_live("work", true);
+        assert!(w.get("WORK").unwrap().live);
+        // Updating the tabs, by hand or because it is live, keeps the mode.
+        w.save("Work", vec![tab(&[r"C:\b"])], 0).unwrap();
+        assert!(w.get("Work").unwrap().live);
+        assert_eq!(w.get("Work").unwrap().tabs, vec![tab(&[r"C:\b"])]);
+        // It goes through the file.
+        let file = StoredFile {
+            version: FILE_VERSION,
+            workspaces: w.list(),
+        };
+        let back = parse(&serde_json::to_vec(&file).unwrap(), Path::new("w.json")).unwrap();
+        assert!(back.get("Work").unwrap().live);
+        // An older file has none, and an unknown name changes nothing.
+        let old = br#"{"workspaces":[{"name":"Old","tabs":[]}]}"#;
+        let old = parse(old, Path::new("w.json")).unwrap();
+        assert!(!old.get("Old").unwrap().live);
+        let mut old = old;
+        old.set_live("Missing", true);
     }
 
     #[test]

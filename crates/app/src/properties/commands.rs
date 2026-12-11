@@ -301,9 +301,16 @@ impl Properties {
         self.hash_cancel = Arc::clone(&cancel);
         self.hash = HashState::Running(0);
         spawn_thread("properties-hash", move || {
-            let state = match hash_file(&*fs, &path, total, &cancel, &mut |percent| {
-                let _ = tx.send(Msg::Hash(HashState::Running(percent)));
-            }) {
+            let state = match hash_file(
+                &*fs,
+                &path,
+                total,
+                crate::properties::hash::HashAlgorithm::Sha256,
+                &cancel,
+                &mut |percent| {
+                    let _ = tx.send(Msg::Hash(HashState::Running(percent)));
+                },
+            ) {
                 Ok(Some(hex)) => HashState::Done(hex),
                 // Cancelled: the window already knows.
                 Ok(None) => return,

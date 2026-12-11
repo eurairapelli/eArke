@@ -1098,6 +1098,17 @@ workspaces.more:
   ru: "Другие рабочие области…"
   fr: "Autres espaces de travail…"
   ko: "작업 영역 더 보기…"
+workspaces.auto_update:
+  en: "Keep up to date with the open tabs"
+  zh-TW: "隨開啟的分頁保持更新"
+  zh-CN: "随打开的标签页保持更新"
+  de: "Mit den geöffneten Registerkarten aktuell halten"
+  es: "Mantener al día con las pestañas abiertas"
+  pt-BR: "Manter atualizado com as guias abertas"
+  ja: "開いているタブに合わせて更新し続ける"
+  ru: "Следить за открытыми вкладками"
+  fr: "Garder à jour avec les onglets ouverts"
+  ko: "열린 탭에 맞춰 계속 업데이트"
 workspaces.update:
   en: "Update with current tabs"
   zh-TW: "用目前的分頁更新"
@@ -1597,6 +1608,72 @@ cmd.refresh:
   ru: "Обновить"
   fr: "Actualiser"
   ko: "새로 고침"
+cmd.import_photos:
+  en: Import photos and videos from phone
+  zh-TW: 從手機匯入相片與影片
+  zh-CN: 从手机导入照片和视频
+  de: Fotos und Videos vom Telefon importieren
+  es: Importar fotos y vídeos del teléfono
+  pt-BR: Importar fotos e vídeos do telefone
+  ja: スマートフォンから写真と動画をインポート
+  ru: "Импортировать фото и видео с телефона"
+  fr: "Importer des photos et vidéos depuis le téléphone"
+  ko: "휴대폰에서 사진 및 동영상 가져오기"
+cmd.find_duplicates:
+  en: Find duplicate files
+  zh-TW: 尋找重複檔案
+  zh-CN: 查找重复文件
+  de: Doppelte Dateien suchen
+  es: Buscar archivos duplicados
+  pt-BR: Localizar arquivos duplicados
+  ja: 重複ファイルを検索
+  ru: "Найти дубликаты файлов"
+  fr: "Rechercher les fichiers en double"
+  ko: "중복 파일 찾기"
+cmd.batch_rename:
+  en: Batch rename
+  zh-TW: 批次重新命名
+  zh-CN: 批量重命名
+  de: Mehrfach umbenennen
+  es: Cambiar nombre en lote
+  pt-BR: Renomear em lote
+  ja: 一括名前変更
+  ru: "Пакетное переименование"
+  fr: "Renommer en lot"
+  ko: "일괄 이름 바꾸기"
+cmd.edit_tags:
+  en: Edit tags
+  zh-TW: 編輯標籤
+  zh-CN: 编辑标签
+  de: Tags bearbeiten
+  es: Editar etiquetas
+  pt-BR: Editar etiquetas
+  ja: タグを編集
+  ru: "Изменить метки"
+  fr: "Modifier les étiquettes"
+  ko: "태그 편집"
+cmd.saved_searches:
+  en: Saved searches
+  zh-TW: 已儲存的搜尋
+  zh-CN: 已保存的搜索
+  de: Gespeicherte Suchen
+  es: Búsquedas guardadas
+  pt-BR: Pesquisas salvas
+  ja: 保存した検索
+  ru: "Сохранённые поиски"
+  fr: "Recherches enregistrées"
+  ko: "저장된 검색"
+cmd.save_search:
+  en: Save this search
+  zh-TW: 儲存此搜尋
+  zh-CN: 保存此搜索
+  de: Diese Suche speichern
+  es: Guardar esta búsqueda
+  pt-BR: Salvar esta pesquisa
+  ja: この検索を保存
+  ru: "Сохранить поиск"
+  fr: "Enregistrer cette recherche"
+  ko: "이 검색 저장"
 cmd.toggle_search_mode:
   en: Switch search mode
   zh-TW: 切換搜尋模式

@@ -31,6 +31,26 @@ CI runs on pushes to `main` and on pull requests: fmt, [typos](https://github.co
 tests and `cargo deny`. Run the same checks locally with `typos` and `cargo shear`
 (`cargo install typos-cli cargo-shear --locked`).
 
+## Syncing with the original repository
+
+`tools/sync-upstream.ps1` fetches the original repository and rebases the current branch onto its
+newest `integ/<major>.<minor>` branch (or `-Branch <name>`). It refuses a dirty working tree,
+keeps the previous tip as a `sync-backup/<timestamp>` branch, and stops on conflicts with the
+commands to continue or abort instead of guessing:
+
+```powershell
+pwsh tools/sync-upstream.ps1 -DryRun   # show what would be rebased
+pwsh tools/sync-upstream.ps1           # rebase, keep a backup
+pwsh tools/sync-upstream.ps1 -Push     # also push the result to the fork with --force-with-lease
+```
+
+Use `-Mode merge` instead of rebasing when the branch's history must stay as it is. Run it weekly
+with Windows Task Scheduler:
+
+```powershell
+schtasks /Create /SC WEEKLY /D MON /TN "Arke upstream sync" /TR "pwsh -File C:\path\to\Arke\tools\sync-upstream.ps1"
+```
+
 Lints are set once in the workspace `Cargo.toml` (`clippy::pedantic` on, with a short list of
 documented exceptions) and the rest of clippy's configuration in `clippy.toml` (std's locks are
 disallowed in favor of `parking_lot`). `todo!`, `dbg!`, `println!`, `mod.rs` files and unsafe

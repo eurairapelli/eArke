@@ -23,7 +23,8 @@ use gpui::{
 use rust_i18n::t;
 
 use super::Explorer;
-use super::ops::{OpFollowUp, PropertiesAsk};
+use super::archive::ArchiveEdit;
+use super::ops::{OpFollowUp, PhoneStorageAsk, PropertiesAsk};
 use crate::components::dialog::{DialogNext, DialogPrev};
 use crate::shell::FileOp;
 use crate::theme;
@@ -231,6 +232,10 @@ pub(crate) enum ConfirmAction {
     /// Confirming keeps the dialog up while the system's prompt is: a "no" there comes back to
     /// it, anything else closes it.
     Elevate(Box<AdminDialog>),
+    /// A copy or move to a phone's root: choose one of its storages first.
+    PhoneStorage(Box<PhoneStorageAsk>),
+    /// A zip edit asked about first (deleting entries can't be undone).
+    Archive(ArchiveEdit),
 }
 
 /// The dialog asking to run a rename or a new item as administrator (#586).
@@ -257,7 +262,11 @@ impl ConfirmAction {
     fn cancel_label(&self) -> SharedString {
         match self {
             Self::DropProperties(_) => t!("conflict.skip"),
-            Self::Op(..) | Self::NoBin { .. } | Self::Elevate(_) => t!("confirm.cancel"),
+            Self::Op(..)
+            | Self::NoBin { .. }
+            | Self::Elevate(_)
+            | Self::PhoneStorage(_)
+            | Self::Archive(_) => t!("confirm.cancel"),
         }
         .into_owned()
         .into()
@@ -429,6 +438,24 @@ impl Explorer {
             return;
         };
         self.ask_no_recycle_bin(Vec::new(), purge, NoBinWhy::TooBig, follow, window, cx);
+    }
+
+    /// Asks which storage of a phone a copy or move goes into (`phone_storage_ask`). Called during
+    /// render, since the dialog takes focus, and only once no other dialog is open.
+    pub(super) fn poll_phone_storage(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.confirm_dialog.is_open() || self.phone_storage_ask.is_empty() {
+            return;
+        }
+        let ask = self.phone_storage_ask.remove(0);
+        self.ask(
+            t!("phone.storage_title").into_owned(),
+            t!("phone.storage_body").into_owned(),
+            t!("phone.storage_ok").into_owned(),
+            false,
+            ConfirmAction::PhoneStorage(Box::new(ask)),
+            window,
+            cx,
+        );
     }
 
     /// Asks about the items copies and moves kept back because the destination can't keep some of
@@ -679,6 +706,24 @@ impl Explorer {
             }
             ConfirmAction::DropProperties(ask) => self.run_without_properties(*ask, cx),
             ConfirmAction::Elevate(_) => {}
+            ConfirmAction::Archive(edit) => self.run_archive_edit(edit, cx),
+            ConfirmAction::PhoneStorage(ask) => {
+                if let (Some(dest), Some(name)) =
+                    (ask.chosen_dest(), ask.storages.get(ask.selected))
+                {
+                    let host = ask.root.host.clone();
+                    let name = name.clone();
+                    crate::settings::SettingsStore::global(cx).update(cx, |store, cx| {
+                        store.update(
+                            |settings| {
+                                settings.phone_storages.insert(host, name);
+                            },
+                            cx,
+                        );
+                    });
+                    self.run_op(super::ops::into_dest(ask.op, dest), ask.follow, cx);
+                }
+            }
         }
         cx.notify();
     }
@@ -721,9 +766,11 @@ impl Explorer {
         if let Some(mut confirm) = self.confirm_dialog.open.take() {
             let skipped = match &mut confirm.action {
                 ConfirmAction::DropProperties(ask) => Some(std::mem::take(&mut ask.failed)),
-                ConfirmAction::Op(..) | ConfirmAction::NoBin { .. } | ConfirmAction::Elevate(_) => {
-                    None
-                }
+                ConfirmAction::Op(..)
+                | ConfirmAction::NoBin { .. }
+                | ConfirmAction::Elevate(_)
+                | ConfirmAction::PhoneStorage(_)
+                | ConfirmAction::Archive(_) => None,
             };
             crate::motion::Leaving::start(
                 self,
@@ -807,11 +854,16 @@ impl Explorer {
             ConfirmAction::Elevate(dialog) => Some(dialog.as_ref()),
             _ => None,
         };
+        let storage = match &confirm.action {
+            ConfirmAction::PhoneStorage(ask) => Some(ask.as_ref()),
+            _ => None,
+        };
         let waiting = admin.is_some_and(|d| d.wait != AdminWait::Asking);
         let dialog = Dialog::new("confirm", confirm.title.clone())
             .alert(true)
             .when(admin.is_none(), |d| d.message(confirm.body.clone()))
             .children(admin.map(|dialog| admin_item(dialog, waiting)))
+            .children(storage.map(|ask| storage_choices(ask, cx)))
             .viewport(viewport)
             .leaving(leaving)
             .focus_scope(&confirm.keys.scope);
@@ -828,6 +880,25 @@ impl Explorer {
                         this.confirm_cancel(&ConfirmCancel, window, cx);
                     }))
                 })
+                .capture_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                    let Some(Confirm {
+                        action: ConfirmAction::PhoneStorage(ask),
+                        ..
+                    }) = this.confirm_dialog.open.as_mut()
+                    else {
+                        return;
+                    };
+                    match event.keystroke.key.as_str() {
+                        "up" => ask.selected = ask.selected.saturating_sub(1),
+                        "down" => {
+                            ask.selected =
+                                (ask.selected + 1).min(ask.storages.len().saturating_sub(1));
+                        }
+                        _ => return,
+                    }
+                    cx.stop_propagation();
+                    cx.notify();
+                }))
                 .buttons(
                     DialogButtons::new(
                         Button::new("confirm-cancel", confirm.action.cancel_label())
@@ -855,6 +926,32 @@ impl Explorer {
         .with_priority(2)
         .into_any_element()
     }
+}
+
+/// The storages of a phone, one row each: the chosen one carries a check, and a click or the
+/// up/down keys moves it.
+fn storage_choices(ask: &PhoneStorageAsk, cx: &mut Context<Explorer>) -> gpui::AnyElement {
+    use crate::components::MenuRow;
+    gpui::div()
+        .flex()
+        .flex_col()
+        .gap(theme::s_2())
+        .children(ask.storages.iter().enumerate().map(|(ix, name)| {
+            MenuRow::new(("phone-storage", ix), name.clone())
+                .checked(ix == ask.selected)
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    if let Some(Confirm {
+                        action: ConfirmAction::PhoneStorage(ask),
+                        ..
+                    }) = this.confirm_dialog.open.as_mut()
+                    {
+                        ask.selected = ix;
+                        cx.notify();
+                    }
+                }))
+                .into_any_element()
+        }))
+        .into_any_element()
 }
 
 /// The item the dialog asking for administrator permission is about: its icon, its name and,

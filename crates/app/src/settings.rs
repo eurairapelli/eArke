@@ -64,6 +64,19 @@ pub(crate) enum SidebarSection {
     Shelf,
 }
 
+/// A search saved by name: its query as typed, and the folder it starts in (`None`: the whole
+/// computer).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct SavedSearch {
+    pub(crate) name: String,
+    pub(crate) query: String,
+    #[serde(default)]
+    pub(crate) scope: Option<PathBuf>,
+}
+
+/// Most saved searches one settings file keeps.
+pub(crate) const MAX_SAVED_SEARCHES: usize = 100;
+
 /// Reads the collapsed sections, skipping names this version doesn't know (a section added later):
 /// one unknown name must not fail the whole file, which would fall back to the defaults.
 fn known_sections<'de, D: serde::Deserializer<'de>>(
@@ -229,7 +242,8 @@ pub(crate) enum LastTabAction {
     Home,
 }
 
-/// Dark, light, or follow the system.
+/// Dark, light, follow the system, or the flat Windows Explorer look (which follows the system's
+/// light/dark mode).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum ThemeMode {
@@ -237,6 +251,8 @@ pub(crate) enum ThemeMode {
     System,
     Light,
     Dark,
+    /// Windows Explorer's colors and flat content area, light or dark with Windows.
+    Windows,
 }
 
 /// Accent color for selection, focus and buttons. Stored as a string: `"arke"` (default orange),
@@ -685,6 +701,7 @@ pub(crate) struct ColumnWidths {
     pub(crate) attributes: Option<u16>,
     pub(crate) link_target: Option<u16>,
     pub(crate) dimensions: Option<u16>,
+    pub(crate) tags: Option<u16>,
     pub(crate) location: Option<u16>,
     /// Keys this version doesn't know, such as a later version's: kept and written back as they
     /// were, as [`Settings::other`] is.
@@ -705,6 +722,7 @@ impl ColumnWidths {
             Col::Attributes => self.attributes,
             Col::LinkTarget => self.link_target,
             Col::Dimensions => self.dimensions,
+            Col::Tags => self.tags,
             Col::Location => self.location,
         }
     }
@@ -721,6 +739,7 @@ impl ColumnWidths {
             Col::Attributes => &mut self.attributes,
             Col::LinkTarget => &mut self.link_target,
             Col::Dimensions => &mut self.dimensions,
+            Col::Tags => &mut self.tags,
             Col::Location => &mut self.location,
         };
         *slot = width;
@@ -797,7 +816,7 @@ impl Language {
 }
 
 // The density setting is the theme's: it sets row heights and the room around the paper.
-pub(crate) use arke_ui::theme::Density;
+pub(crate) use arke_ui::theme::{Density, FileIconStyle};
 
 /// How long reading a drive's whole file table through the index service took (Properties).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -910,6 +929,9 @@ pub(crate) struct Settings {
     /// Saved SFTP and WebDAV locations (sidebar Network section). Never holds a password: those
     /// stay in Windows Credential Manager.
     pub(crate) remote_places: Vec<RemotePlace>,
+    /// The storage last chosen for each phone (device key -> storage name), used when copying or
+    /// moving to the phone's root without asking again.
+    pub(crate) phone_storages: std::collections::BTreeMap<String, String>,
     /// Origins (`http://user@host:port`) the user allowed to sign in over plain http, where the
     /// password crosses the network unencrypted. Per location and per user, never per network.
     pub(crate) insecure_http: Vec<String>,
@@ -961,6 +983,9 @@ pub(crate) struct Settings {
     pub(crate) tint: Tint,
     /// Stored as `mica` plus `backdrop: "acrylic"` for Acrylic, see [`downgrade_material`].
     pub(crate) material: Material,
+    /// File and folder icon set; the toolbar keeps Arke's line icons.
+    #[serde(deserialize_with = "lenient::icon_style")]
+    pub(crate) icon_style: FileIconStyle,
     /// UI font name; empty means default.
     pub(crate) font: String,
     /// Image drawn under the file list.
@@ -969,6 +994,8 @@ pub(crate) struct Settings {
     pub(crate) background_opacity: u8,
     /// Interface scale in percent (80..=150), on top of the Windows DPI scale.
     pub(crate) ui_scale: u32,
+    /// Text scale in percent (90..=150), on top of the interface scale: fonts only, not spacing.
+    pub(crate) text_scale: u32,
     /// Dragged sidebar width at 100% scale; 0 is the default width.
     pub(crate) sidebar_width: f32,
     /// Height of the sidebar's places (favorites, This PC, Network) above the tabs, dragged on the
@@ -1029,6 +1056,12 @@ pub(crate) struct Settings {
     pub(crate) confirm_recycle: bool,
     /// Ask when a rename changes the extension.
     pub(crate) warn_extension_change: bool,
+    /// Batch rename rules saved in its dialog.
+    #[serde(default)]
+    pub(crate) rename_presets: Vec<crate::batch_rename::RenamePreset>,
+    /// Named searches: the query as typed, and the folder it starts in.
+    #[serde(default)]
+    pub(crate) saved_searches: Vec<SavedSearch>,
     /// Copies, moves and deletes on the same physical drive run one after another.
     pub(crate) queue_same_drive: bool,
     /// Read copies back and compare them with their sources.
@@ -1062,6 +1095,8 @@ pub(crate) struct Settings {
     pub(crate) details_tree: bool,
     /// Full date and time for modified dates instead of the short form ("Today 07:49").
     pub(crate) full_dates: bool,
+    /// The mouse wheel glides the list instead of jumping (#1070); off keeps the fastest path.
+    pub(crate) smooth_scroll: bool,
     /// Visible columns in details view.
     pub(crate) show_modified: bool,
     /// Created column in details view, hidden by default.
@@ -1088,6 +1123,8 @@ pub(crate) struct Settings {
     pub(crate) show_attributes: bool,
     pub(crate) show_link_target: bool,
     pub(crate) show_dimensions: bool,
+    /// The Tags column, off by default like the other extra columns.
+    pub(crate) show_tags: bool,
     /// Details columns after Name, left to right, as dragged in the header (`prefs::Col` keys).
     /// Unknown keys are ignored and missing columns keep their default place, so files from
     /// other versions still load.
@@ -1234,6 +1271,7 @@ impl Default for Settings {
             net_places: Vec::new(),
             net_places_removed: Vec::new(),
             remote_places: Vec::new(),
+            phone_storages: std::collections::BTreeMap::new(),
             insecure_http: Vec::new(),
             place_names: crate::place_names::Names::new(),
             favorite_names: crate::place_names::Names::new(),
@@ -1241,6 +1279,7 @@ impl Default for Settings {
             accent: Accent::default(),
             tint: Tint::default(),
             material: Material::default(),
+            icon_style: FileIconStyle::default(),
             dark_shade: DarkShade::default(),
             sidebar_collapsed: false,
             sidebar_peek: false,
@@ -1258,6 +1297,7 @@ impl Default for Settings {
             background_image: None,
             background_opacity: 20,
             ui_scale: 100,
+            text_scale: 100,
             sidebar_width: 0.,
             sidebar_split: 0.,
             show_hidden: false,
@@ -1284,6 +1324,8 @@ impl Default for Settings {
             drag_default: crate::explorer::drop_policy::DragDefault::Explorer,
             confirm_recycle: false,
             warn_extension_change: true,
+            rename_presets: Vec::new(),
+            saved_searches: Vec::new(),
             queue_same_drive: true,
             verify_copies: false,
             external_copy: String::new(),
@@ -1294,6 +1336,7 @@ impl Default for Settings {
             single_click: false,
             point_to_select: true,
             full_dates: false,
+            smooth_scroll: false,
             show_modified: true,
             show_created: false,
             column_widths: ColumnWidths::default(),
@@ -1309,6 +1352,7 @@ impl Default for Settings {
             show_attributes: false,
             show_link_target: false,
             show_dimensions: false,
+            show_tags: false,
             column_order: Vec::new(),
             decimal_sizes: false,
             tray_icon: true,
@@ -3590,6 +3634,7 @@ mod tests {
                 "modified",
                 "name",
                 "size",
+                "tags",
                 "type"
             ]
         );

@@ -51,6 +51,18 @@ impl TileLook {
             accent: look.accent,
         }
     }
+
+    /// The Windows Explorer theme, light or dark.
+    fn windows(dark: bool) -> Self {
+        let look = theme::windows_preview(dark);
+        Self {
+            frame: look.frame,
+            paper: look.paper,
+            ink: look.ink,
+            faint: look.ink_faint,
+            accent: look.accent,
+        }
+    }
 }
 
 /// Theme tiles: preview area width and height.
@@ -320,33 +332,31 @@ fn themes(
 ) -> AnyElement {
     let gray = s.dark_shade == DarkShade::Gray;
     let window = |dark: bool, gray: bool| mini_window(TileLook::mode(dark, gray), width);
+    let windows = |dark: bool| mini_window(TileLook::windows(dark), width);
     // The dark half shows the right side of the same window, so the two halves line up.
     let half = width / 2.;
-    let system = div()
-        .flex()
-        .child(
-            div()
-                .w(px(half))
-                .h_full()
-                .overflow_hidden()
-                .child(window(false, false)),
-        )
-        .child(
-            div()
-                .w(px(half))
-                .h_full()
-                .relative()
-                .overflow_hidden()
-                .child(
-                    div()
-                        .absolute()
-                        .top_0()
-                        .bottom_0()
-                        .left(px(-half))
-                        .child(window(true, gray)),
-                ),
-        )
-        .into_any_element();
+    let split = |light: gpui::Div, dark: gpui::Div| {
+        div()
+            .flex()
+            .child(div().w(px(half)).h_full().overflow_hidden().child(light))
+            .child(
+                div()
+                    .w(px(half))
+                    .h_full()
+                    .relative()
+                    .overflow_hidden()
+                    .child(
+                        div()
+                            .absolute()
+                            .top_0()
+                            .bottom_0()
+                            .left(px(-half))
+                            .child(dark),
+                    ),
+            )
+            .into_any_element()
+    };
+    let system = split(window(false, false), window(true, gray));
     // Dark gray is the dark theme with Arke 0.4's gray; System uses whichever dark was picked last.
     let mut options = vec![(
         ThemeMode::Light,
@@ -375,6 +385,12 @@ fn themes(
             window(true, gray).into_any_element(),
         ));
     }
+    options.push((
+        ThemeMode::Windows,
+        None,
+        t!("settings.theme_windows"),
+        split(windows(false), windows(true)),
+    ));
     options.push((ThemeMode::System, None, t!("settings.theme_system"), system));
     let mut picks = Vec::new();
     let mut at = None;

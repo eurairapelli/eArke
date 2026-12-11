@@ -394,16 +394,43 @@ impl Explorer {
             .items_center()
             .gap(theme::s_4())
             .children(tools);
+        let custom = self
+            .has_custom_commands(cx)
+            .then(|| custom_commands_button(cx).into_any_element());
         Self::bar_space(
             div()
                 .flex()
                 .flex_none()
                 .items_center()
                 .gap(theme::s_4())
-                .child(tools),
+                .child(tools)
+                .children(custom),
             cx,
         )
         .id("view-tools")
+    }
+
+    /// Whether a `commands.json` command applies to the selection, or to the folder shown when
+    /// nothing is selected.
+    fn has_custom_commands(&self, cx: &mut Context<Self>) -> bool {
+        let targets = self.menu_targets();
+        let current = self
+            .current_path()
+            .map(|path| vec![(path.to_path_buf(), true)]);
+        let command_targets: &[(PathBuf, bool)] = if targets.is_empty() {
+            current.as_deref().unwrap_or(&[])
+        } else {
+            targets.as_slice()
+        };
+        if command_targets.is_empty() {
+            return false;
+        }
+        let store = crate::custom_commands::CommandStore::global(cx);
+        store.read(cx).commands().iter().any(|command| {
+            command_targets
+                .iter()
+                .all(|(path, is_dir)| command.matches(path, *is_dir))
+        })
     }
 
     /// Details, Icons, Columns and the photo wall, with the view options flyout's chevron at the
@@ -1036,6 +1063,40 @@ const fn hide_order(peer: bool, count: usize) -> &'static [Act] {
 /// "⋯", for what the pane row has no room for (`id`: the selection's, or the view tools' with
 /// nothing selected): it opens the selection's context menu under it, or the folder's, which
 /// have them all (see [`Explorer::open_more_menu`]).
+/// The toolbar's custom commands button: it lists the commands that apply to the selection.
+fn custom_commands_button(cx: &mut Context<Explorer>) -> impl IntoElement + use<> {
+    let this = cx.entity().downgrade();
+    let open = open_custom_commands_menu(this);
+    crate::components::IconButton::new("custom-commands", Icon::Bolt, t!("custom_command.title"))
+        .size(crate::components::IconButtonSize::Medium)
+        .quiet()
+        .into_div()
+        .tooltip_below(t!("custom_command.title").to_string())
+        .a11y_on_click(open_custom_commands_menu(cx.entity().downgrade()))
+        .toolbar_menu("custom-commands", open)
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|this, event: &MouseDownEvent, window, cx| {
+                cx.stop_propagation();
+                this.open_custom_commands_menu(event.position, window, cx);
+            }),
+        )
+}
+
+/// Opens the custom commands menu where the toolbar button is, for the keyboard and a screen
+/// reader.
+fn open_custom_commands_menu(
+    this: gpui::WeakEntity<Explorer>,
+) -> impl Fn(&mut Window, &mut App) + 'static {
+    move |window, cx| {
+        let size = window.viewport_size();
+        let at = gpui::point(size.width / 2., size.height / 3.);
+        let _ = this.update(cx, |this, cx| {
+            this.open_custom_commands_menu(at, window, cx);
+        });
+    }
+}
+
 fn more_button(id: &'static str, cx: &mut Context<Explorer>) -> impl IntoElement + use<> {
     crate::components::IconButton::new(id, Icon::More, t!("sel.more"))
         .size(crate::components::IconButtonSize::Medium)

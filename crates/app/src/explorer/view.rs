@@ -187,6 +187,10 @@ impl Explorer {
             self.render_context_menu(cx),
             self.preview
                 .update(cx, |p, cx| p.render_quick_look(window, cx)),
+            self.render_duplicates(window, cx),
+            self.render_batch_rename(window, cx),
+            self.render_tag_editor(window, cx),
+            self.render_saved_searches(window, cx),
             self.render_confirm(window, cx),
             self.render_conflicts(window, cx),
         ]
@@ -252,6 +256,7 @@ impl Explorer {
         self.poll_pending_rename(window, cx);
         self.poll_too_big_ask(window, cx);
         self.poll_admin_ask(window, cx);
+        self.poll_phone_storage(window, cx);
         self.poll_properties_ask(window, cx);
         self.poll_conflict_ask(window, cx);
         self.schedule_notice_dismiss(cx);
@@ -370,6 +375,12 @@ impl Explorer {
             .on_action(cx.listener(Self::go_forward))
             .on_action(cx.listener(Self::go_up))
             .on_action(cx.listener(Self::refresh))
+            .on_action(cx.listener(Self::import_photos))
+            .on_action(cx.listener(Self::find_duplicates))
+            .on_action(cx.listener(Self::batch_rename_action))
+            .on_action(cx.listener(Self::edit_tags_action))
+            .on_action(cx.listener(Self::saved_searches_action))
+            .on_action(cx.listener(Self::save_search_action))
             .on_action(cx.listener(Self::focus_path_bar))
             .on_action(cx.listener(Self::focus_filter))
             .on_action(cx.listener(Self::focus_search))

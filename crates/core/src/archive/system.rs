@@ -36,6 +36,37 @@ pub(super) fn list(
     })
 }
 
+/// Extracts one entry by its displayed path with Windows' libarchive.
+pub(super) fn extract_entry(
+    kind: ArchiveKind,
+    archive: &Path,
+    entry: &str,
+    dest: &Path,
+    decode_legacy: &dyn Fn(&[u8]) -> String,
+) -> Result<bool, ArchiveError> {
+    #[cfg(windows)]
+    {
+        if let Some(api) = super::libarchive::api() {
+            return super::libarchive::extract_entry(
+                api,
+                kind,
+                archive,
+                entry,
+                dest,
+                decode_legacy,
+            );
+        }
+        if let Some(tar) = super::bsdtar::tar_exe() {
+            return super::bsdtar::extract_entry(&tar, kind, archive, entry, dest, decode_legacy);
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = (archive, entry, dest, decode_legacy);
+    Err(ArchiveError::SystemReaderMissing {
+        format: kind.label(),
+    })
+}
+
 /// Extracts an archive with Windows' libarchive.
 pub(super) fn extract(
     kind: ArchiveKind,

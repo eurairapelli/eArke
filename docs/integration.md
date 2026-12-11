@@ -35,6 +35,8 @@ JSON format, reachable two ways.
   NUL), then returns `TRUE`. It is the way Total Commander answers; no process is started.
 - Use `SendMessageTimeout` with `SMTO_ABORTIFHUNG`, so a busy Arke never holds you up.
 - `WM_COPYDATA` with any other `dwData` is not answered (the message returns `FALSE`).
+- Events (see [Events](#events-notifications)) also arrive as `WM_COPYDATA`: Arke sends them to
+  a client that asked with `subscribe`, from a background thread, never to hold up its window.
 - `open` and `run` act on the window the message was sent to. A message sent to a window that
   isn't one of Arke's main windows (Properties) acts on the window used last.
 - Windows doesn't let a program send `WM_COPYDATA` to a program running as administrator unless
@@ -74,6 +76,8 @@ ignored.
 | `open` | `path` (required), `new_tab` (default `false`), `select` (array of names, optional) | Shows `path` in the active pane of the window (or in a new tab with `new_tab`) and brings the window to the front; `select` selects those items once the folder is listed |
 | `run` | `id` (a command id) | Runs a command palette command in the window's active pane |
 | `commands` | none | Lists the ids and names `run` takes, so tools don't have to hard-code them |
+| `subscribe` | `hwnd` (required, your window), `window` (optional, one of Arke's), `events` (optional, `["folder","selection"]`) | Sends change events to your window as `WM_COPYDATA`; the reply has a `subscription` id |
+| `unsubscribe` | `subscription` (required) | Stops the events of that subscription |
 | `search` | `query` (required), `limit` (default `50`, at most `1000`), `scope` (default and only value `"computer"`) | Searches the whole computer's index, as the This PC search does, and replies with the best matches |
 
 `search` details:
@@ -208,6 +212,59 @@ For the request `{"v":1,"cmd":"search","query":"report ext:pdf","limit":50,"scop
 There is no `ok` field (as in `state` and `commands`). `path` is a full path, `size` is in bytes
 and `null` for a folder, or when the index doesn't know it. No match is an empty `hits` list.
 
+### Events (notifications)
+
+`subscribe` asks Arke to send a `WM_COPYDATA` to your window when the active pane of an Arke
+window changes its folder or its selection. A status panel, a launcher's window or a script
+follows Arke without polling `state`.
+
+```json
+{"v":1,"cmd":"subscribe","hwnd":"0x1A2B3C"}
+```
+
+```json
+{ "v": 1, "ok": true, "subscription": 1 }
+```
+
+- `hwnd` is your window: events are sent to it with `dwData` = `0x454B5241` and the UTF-8 JSON
+  event as the data (`wParam` is 0; no reply is expected).
+- `window` narrows the events to one Arke window (`"0x1A2B"`). Without it, a request sent with
+  `WM_COPYDATA` watches the window it was sent to, and one sent with `arke.exe --api` watches
+  every window.
+- `events` is `["folder","selection"]` (the default) or one of them. A selection event carries
+  every selected full path, which can be large; a client that only follows the folder asks for
+  `["folder"]`.
+- Subscribing again from the same window and for the same Arke window updates the events and
+  keeps the subscription id.
+
+Each event is one JSON object:
+
+```json
+{ "v": 1, "event": "folder", "window": "0x1A2B", "tab": 0, "pane": 1, "location": { "kind": "folder", "path": "D:\\Work" } }
+```
+
+```json
+{ "v": 1, "event": "selection", "window": "0x1A2B", "tab": 0, "pane": 1, "location": { "kind": "folder", "path": "D:\\Work" }, "selection": ["D:\\Work\\report.docx"] }
+```
+
+- `tab` and `pane` index `state`: the active tab and its active pane. A tab switch that shows
+  another folder is a `folder` event.
+- `folder` reports the new location; `selection` reports the new selected paths, in list order.
+- Events are sent from a background thread with a timeout, so a client that stops answering never
+  holds Arke up. Events it couldn't take are dropped: after a gap, ask `state` for the truth.
+  There is a subscription limit (64), and the oldest one is forgotten beyond it.
+- A subscription for one Arke window ends when that window closes.
+
+```json
+{"v":1,"cmd":"unsubscribe","subscription":1}
+```
+
+```json
+{ "v": 1, "ok": true, "removed": true }
+```
+
+`removed` is `false` when no subscription has that id.
+
 ### Errors
 
 ```json
@@ -230,6 +287,44 @@ and `null` for a folder, or when the index doesn't know it. No match is an empty
 `paste`, `delete`, `delete_permanently`, `new_folder`, `undo`, `redo`, `copy_to_peer`,
 `move_to_peer`. They change files, so `run` replies `not_allowed` and `commands` doesn't list
 them. Commands added later that change files are left out the same way.
+
+## Custom commands
+
+Programs of your own can sit in Arke's context menu and on the pane bar's custom-commands button.
+They are listed in `%APPDATA%\Arke\commands.json`, next to `settings.json`; Arke reads it at startup
+(restart after editing it).
+
+```json
+{
+  "commands": [
+    {
+      "name": "Open in Visual Studio Code",
+      "program": "code.exe",
+      "arguments": ["{path}"],
+      "extensions": ["txt", "md", "json"],
+      "scope": "files"
+    },
+    {
+      "name": "Open terminal here",
+      "program": "wt.exe",
+      "arguments": ["-d", "{dir}"],
+      "scope": "folders"
+    }
+  ]
+}
+```
+
+- `name` is the menu row. `program` is an executable name (found on `PATH`) or a full path.
+- `arguments` is a list; each one may use `{path}` (the item), `{dir}` (its folder, or the folder
+  itself), `{name}` (its file name) and `{stem}` (the name without its extension).
+- `extensions` limits a file command to those extensions, with or without the dot; leave it out
+  for every file.
+- `scope` is `files` (the default), `folders` or `both`.
+- With several items selected, the program runs once for each one. In the background menu it runs
+  for the folder shown.
+- Arke starts the program directly: there is no shell, so no quoting or command chaining is
+  interpreted. It learns of nothing but a failure to start it.
+- A command never appears inside an archive, whose entries aren't real paths.
 
 ## Examples
 

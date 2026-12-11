@@ -390,8 +390,12 @@ impl Explorer {
         let check = self.tile_check(ix, state.selected, cx);
         let ime_anchor =
             (state.focused && self.cursor == Some(ix)).then(|| self.ime_anchor_probe());
-        let place = self.photo_drop_place(ix, cx);
-        Self::item_events(ix, place, cx)
+        let place = if self.archive.is_some() {
+            None
+        } else {
+            self.photo_drop_place(ix, cx)
+        };
+        Self::item_events(ix, place, self.archive.is_none(), cx)
             .debug_selector(move || format!("photo-{ix}"))
             .a11y_item(ix, state.selected, self.cursor == Some(ix), || {
                 self.item_a11y_label(entry)

@@ -19,11 +19,15 @@
 //! ANSI code page on Windows), so names in old non-UTF-8 zips stay readable.
 
 use rust_i18n::t;
+use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::{self, BufReader, BufWriter, Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use zip::write::SimpleFileOptions;
+
+use crate::path::{unique_file_name, unique_name};
 
 #[cfg(windows)]
 mod bsdtar;
@@ -142,6 +146,21 @@ pub enum ArchiveError {
         #[source]
         source: io::Error,
     },
+    /// An edited zip could not replace the original.
+    #[error("{}", t!("archive.replace_failed", path = .path.display(), error = .source))]
+    Replace {
+        /// The archive.
+        path: PathBuf,
+        /// Underlying error.
+        #[source]
+        source: io::Error,
+    },
+    /// An edit would give an entry a name already used in the archive.
+    #[error("{}", t!("archive.name_taken", name = .name))]
+    NameTaken {
+        /// The name, as an archive path.
+        name: String,
+    },
     /// The file is not a valid 7z archive.
     #[error("{}", t!("archive.not_format", format = "7z", error = .source))]
     NotSevenZip {
@@ -229,6 +248,12 @@ pub enum ArchiveError {
     /// ([`ArchiveKind::needs_path`]); use [`list_path`].
     #[error("{}", t!("archive.needs_file", format = .format))]
     NeedsFile {
+        /// Format label.
+        format: &'static str,
+    },
+    /// Opening one file inside this kind of archive isn't supported; extract the archive first.
+    #[error("{}", t!("archive.entry_unsupported", format = .format))]
+    EntryUnsupported {
         /// Format label.
         format: &'static str,
     },
@@ -916,6 +941,336 @@ fn write_zip(
     Ok(())
 }
 
+/// A change to a zip on disk, made by rewriting it into a new file and swapping it in
+/// ([`edit_zip`]).
+#[derive(Debug)]
+pub enum ZipChange {
+    /// Delete these entries, and everything under a folder.
+    Delete {
+        /// `/`-separated paths in the archive, as [`ArchiveItem::path`] gives them.
+        paths: Vec<String>,
+    },
+    /// Rename an entry (a folder brings everything under it) to `to`; both are `/`-separated
+    /// paths in the archive.
+    Rename {
+        /// The path renamed.
+        from: String,
+        /// The path it gets.
+        to: String,
+    },
+    /// Add an empty folder named `name` under `folder`, the name made unique.
+    NewFolder {
+        /// The folder the new one goes in; empty at the archive root.
+        folder: String,
+        /// The name wanted; it may get " (2)" and so on.
+        name: String,
+    },
+    /// Add these files and folders from the disk under `folder`, keeping their names (made
+    /// unique).
+    Add {
+        /// The folder they go in; empty at the archive root.
+        folder: String,
+        /// Files and folders on the disk.
+        sources: Vec<PathBuf>,
+    },
+}
+
+/// An entry [`edit_zip`] adds: a folder, or a file with its size.
+enum Added {
+    Dir(String),
+    File {
+        source: PathBuf,
+        path: String,
+        size: u64,
+    },
+}
+
+/// The number of archive edits made in this process, for temp file names.
+static NEXT_EDIT: AtomicU64 = AtomicU64::new(1);
+
+/// One edit at a time: each reads the archive as it is when it starts, so two at once would lose
+/// one's change.
+static EDITING: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
+
+/// Changes a zip on disk (see [`ZipChange`]): the archive is rewritten into a temp file next to
+/// it, unchanged entries copied as they are (compression and encryption included), and the temp
+/// file then replaces the original. Background thread. Returns the names, in `folder`, of what is
+/// new or renamed, for selecting them once the archive is listed again.
+#[expect(
+    clippy::too_many_lines,
+    reason = "the rewrite loop, the additions and the swap in one place"
+)]
+pub fn edit_zip(
+    file: &Path,
+    change: &ZipChange,
+    decode_legacy: &dyn Fn(&[u8]) -> String,
+) -> Result<Vec<String>, ArchiveError> {
+    crate::fs::debug_assert_not_ui_thread("edit_zip", file);
+    let _editing = EDITING.lock();
+    let name_of = |raw: &[u8]| display_name(raw, decode_legacy);
+    let source = File::open(file).map_err(|source| ArchiveError::Open {
+        path: file.to_path_buf(),
+        source,
+    })?;
+    let mut archive = zip::ZipArchive::new(BufReader::new(source))
+        .map_err(|source| ArchiveError::NotZip { source })?;
+    let mut existing: HashSet<String> = HashSet::new();
+    for i in 0..archive.len() {
+        let entry = archive
+            .by_index_raw(i)
+            .map_err(|source| ArchiveError::CorruptZip { source })?;
+        existing.insert(name_of(entry.name_raw()).to_lowercase());
+    }
+    if let ZipChange::Rename { from, to } = change {
+        let from_lower = from.to_lowercase();
+        let to_lower = to.to_lowercase();
+        let taken = existing
+            .iter()
+            .any(|path| !under(path, &from_lower) && (path == &to_lower || under(path, &to_lower)));
+        if taken {
+            return Err(ArchiveError::NameTaken { name: to.clone() });
+        }
+    }
+    // The folder's prefix, and what adding `name` there would make (lowercased, as Windows
+    // compares names).
+    let prefix = |folder: &str| {
+        if folder.is_empty() {
+            String::new()
+        } else {
+            format!("{folder}/")
+        }
+    };
+    let mut added = Vec::new();
+    let additions = match change {
+        ZipChange::Delete { .. } => Vec::new(),
+        ZipChange::Rename { to, .. } => {
+            added.push(leaf(to));
+            Vec::new()
+        }
+        ZipChange::NewFolder { folder, name } => {
+            let pre = prefix(folder);
+            let exists =
+                |candidate: &str| existing.contains(&format!("{pre}{candidate}").to_lowercase());
+            let name = unique_name(name, exists);
+            added.push(name.clone());
+            vec![Added::Dir(format!("{pre}{name}"))]
+        }
+        ZipChange::Add { folder, sources } => {
+            let mut list = Vec::new();
+            let pre = prefix(folder);
+            for source in sources {
+                let before = list.len();
+                plan_addition(source, &pre, &mut existing, &mut list)?;
+                if let Some(item) = list.get(before) {
+                    added.push(match item {
+                        Added::Dir(path) | Added::File { path, .. } => leaf(path),
+                    });
+                }
+            }
+            list
+        }
+    };
+    let stem = file.file_name().map_or_else(
+        || "archive".into(),
+        |name| name.to_string_lossy().into_owned(),
+    );
+    let tmp = file.with_file_name(format!(
+        ".{stem}.arke-{}.tmp",
+        NEXT_EDIT.fetch_add(1, Ordering::Relaxed)
+    ));
+    let mut write = || -> Result<(), ArchiveError> {
+        let out = File::create(&tmp).map_err(|source| ArchiveError::Create {
+            path: tmp.clone(),
+            source,
+        })?;
+        let mut zip = zip::ZipWriter::new(BufWriter::new(out));
+        let base =
+            SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+        for i in 0..archive.len() {
+            let entry = archive
+                .by_index_raw(i)
+                .map_err(|source| ArchiveError::CorruptZip { source })?;
+            let path = name_of(entry.name_raw());
+            if let ZipChange::Delete { paths } = change
+                && paths.iter().any(|gone| under(&path, gone))
+            {
+                continue;
+            }
+            let to = match change {
+                ZipChange::Rename { from, to } if under(&path, from) => {
+                    Some(rename_path(&path, from, to))
+                }
+                _ => None,
+            };
+            match to {
+                Some(to) => {
+                    let to = if entry.is_dir() { format!("{to}/") } else { to };
+                    zip.raw_copy_file_rename(entry, to)
+                        .map_err(|source| ArchiveError::Zip { source })?;
+                }
+                None => zip
+                    .raw_copy_file(entry)
+                    .map_err(|source| ArchiveError::Zip { source })?,
+            }
+        }
+        for item in &additions {
+            match item {
+                Added::Dir(path) => {
+                    zip.add_directory(format!("{path}/"), base)
+                        .map_err(|source| ArchiveError::Zip { source })?;
+                }
+                Added::File {
+                    source: disk,
+                    path,
+                    size,
+                } => {
+                    let method = if is_precompressed(path) {
+                        zip::CompressionMethod::Stored
+                    } else {
+                        zip::CompressionMethod::Deflated
+                    };
+                    let options = base
+                        .compression_method(method)
+                        .large_file(*size >= u64::from(u32::MAX));
+                    zip.start_file(path.as_str(), options)
+                        .map_err(|source| ArchiveError::Zip { source })?;
+                    let mut src = File::open(disk).map_err(|source| ArchiveError::Open {
+                        path: disk.clone(),
+                        source,
+                    })?;
+                    io::copy(&mut src, &mut zip).map_err(|source| ArchiveError::ReadSource {
+                        path: disk.clone(),
+                        source,
+                    })?;
+                }
+            }
+        }
+        if !archive.comment().is_empty() {
+            let comment = String::from_utf8_lossy(archive.comment()).into_owned();
+            zip.set_comment(comment)
+                .map_err(|source| ArchiveError::Zip { source })?;
+        }
+        let mut out = zip
+            .finish()
+            .map_err(|source| ArchiveError::Zip { source })?;
+        out.flush()
+            .map_err(|source| ArchiveError::WriteZip { source })?;
+        out.get_ref()
+            .sync_all()
+            .map_err(|source| ArchiveError::WriteZip { source })?;
+        Ok(())
+    };
+    let result = write();
+    if result.is_err() {
+        let _ = fs::remove_file(&tmp);
+        return result.map(|()| added);
+    }
+    drop(archive);
+    // A program (or a listing) may hold the file for a moment; Windows then refuses the swap.
+    let mut tries = 0;
+    loop {
+        match fs::rename(&tmp, file) {
+            Ok(()) => break,
+            Err(_) if tries < 20 => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            Err(source) => {
+                let _ = fs::remove_file(&tmp);
+                return Err(ArchiveError::Replace {
+                    path: file.to_path_buf(),
+                    source,
+                });
+            }
+        }
+    }
+    Ok(added)
+}
+
+/// Whether `path` is `folder` itself or something in it.
+fn under(path: &str, folder: &str) -> bool {
+    path == folder
+        || path
+            .strip_prefix(folder)
+            .is_some_and(|rest| rest.starts_with('/'))
+}
+
+/// The path a renamed entry gets: `to` for `from` itself, and `to` with the same tail for what is
+/// under it.
+fn rename_path(path: &str, from: &str, to: &str) -> String {
+    if path == from {
+        return to.to_owned();
+    }
+    match path.strip_prefix(from) {
+        Some(rest) if rest.starts_with('/') => format!("{to}{rest}"),
+        _ => path.to_owned(),
+    }
+}
+
+/// The last part of a `/`-separated path in an archive.
+fn leaf(path: &str) -> String {
+    path.rsplit('/').next().unwrap_or(path).to_owned()
+}
+
+/// Plans adding `source` (a file or a folder, with everything under it) as `pre` + its name,
+/// making the top-level name unique against `existing` (which gets the new paths as they are
+/// planned, so two sources of one name get different ones).
+fn plan_addition(
+    source: &Path,
+    pre: &str,
+    existing: &mut HashSet<String>,
+    out: &mut Vec<Added>,
+) -> Result<(), ArchiveError> {
+    let leaf_name = source.file_name().map_or_else(
+        || source.to_string_lossy().into_owned(),
+        |name| name.to_string_lossy().into_owned(),
+    );
+    let meta = fs::symlink_metadata(source).map_err(|source_err| ArchiveError::Open {
+        path: source.to_path_buf(),
+        source: source_err,
+    })?;
+    if meta.file_type().is_symlink() || is_reparse_point(&meta) {
+        return Ok(());
+    }
+    let exists = |candidate: &str| existing.contains(&format!("{pre}{candidate}").to_lowercase());
+    if meta.is_dir() {
+        let name = unique_name(&leaf_name, exists);
+        let path = format!("{pre}{name}");
+        existing.insert(path.to_lowercase());
+        out.push(Added::Dir(path.clone()));
+        let read = fs::read_dir(source).map_err(|source_err| ArchiveError::Open {
+            path: source.to_path_buf(),
+            source: source_err,
+        })?;
+        let mut children: Vec<_> = read.filter_map(Result::ok).collect();
+        children.sort_by_key(fs::DirEntry::file_name);
+        let pre = format!("{path}/");
+        for child in children {
+            plan_addition(&child.path(), &pre, existing, out)?;
+        }
+    } else {
+        let (stem, ext) = match leaf_name.rfind('.') {
+            Some(at) if at > 0 && at + 1 < leaf_name.len() => {
+                (&leaf_name[..at], &leaf_name[at + 1..])
+            }
+            _ => (leaf_name.as_str(), ""),
+        };
+        let name = if ext.is_empty() {
+            unique_name(&leaf_name, exists)
+        } else {
+            unique_file_name(stem, ext, exists)
+        };
+        let path = format!("{pre}{name}");
+        existing.insert(path.to_lowercase());
+        out.push(Added::File {
+            source: source.to_path_buf(),
+            path,
+            size: meta.len(),
+        });
+    }
+    Ok(())
+}
+
 /// One item in an archive (for previews).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ArchiveItem {
@@ -1033,6 +1388,119 @@ fn display_name(raw: &[u8], decode_legacy: &dyn Fn(&[u8]) -> String) -> String {
         Err(_) => decode_legacy(raw),
     };
     name.replace('\\', "/").trim_end_matches('/').to_owned()
+}
+
+/// Extracts one entry of an archive (an `ArchiveItem` path from [`list`]) to `dest`. Returns
+/// whether the entry was found. zip, tar and tar.gz only for now: the other kinds need the whole
+/// archive extracted ([`extract`]) or the system's libarchive.
+pub fn extract_entry(
+    kind: ArchiveKind,
+    reader: impl Read + io::Seek + 'static,
+    entry: &str,
+    dest: &Path,
+    decode_legacy: &dyn Fn(&[u8]) -> String,
+) -> Result<bool, ArchiveError> {
+    crate::fs::debug_assert_not_ui_thread("extract_entry", dest);
+    let name = |raw: &[u8]| display_name(raw, decode_legacy);
+    match kind {
+        ArchiveKind::Zip => {
+            let mut zip =
+                zip::ZipArchive::new(reader).map_err(|source| ArchiveError::NotZip { source })?;
+            for i in 0..zip.len() {
+                let mut file = zip
+                    .by_index(i)
+                    .map_err(|source| ArchiveError::CorruptZip { source })?;
+                if file.is_dir() || name(file.name_raw()) != entry {
+                    continue;
+                }
+                copy_entry_to(&mut file, dest)?;
+                return Ok(true);
+            }
+            Ok(false)
+        }
+        ArchiveKind::Tar => extract_tar_entry(reader, entry, dest, decode_legacy),
+        ArchiveKind::TarGz => extract_tar_entry(
+            flate2::read::GzDecoder::new(reader),
+            entry,
+            dest,
+            decode_legacy,
+        ),
+        ArchiveKind::SevenZip => sevenz::extract_entry(reader, entry, dest, decode_legacy),
+        ArchiveKind::TarXz | ArchiveKind::TarBz2 | ArchiveKind::TarZst | ArchiveKind::Rar => {
+            Err(ArchiveError::EntryUnsupported {
+                format: kind.label(),
+            })
+        }
+    }
+}
+
+/// [`extract_entry`] for an archive on disk, including the kinds read by Windows' libarchive
+/// (RAR and the xz / bzip2 / zstd tars), which need the file itself.
+pub fn extract_entry_path(
+    kind: ArchiveKind,
+    archive: &Path,
+    entry: &str,
+    dest: &Path,
+    decode_legacy: &dyn Fn(&[u8]) -> String,
+) -> Result<bool, ArchiveError> {
+    crate::fs::debug_assert_not_ui_thread("extract_entry_path", archive);
+    if kind.needs_path() {
+        return system::extract_entry(kind, archive, entry, dest, decode_legacy);
+    }
+    let file = File::open(archive).map_err(|source| ArchiveError::Open {
+        path: archive.to_path_buf(),
+        source,
+    })?;
+    let source = if matches!(kind, ArchiveKind::Zip | ArchiveKind::SevenZip) {
+        Source::open(file, archive, kind)?
+    } else {
+        Source::Plain(file)
+    };
+    extract_entry(kind, BufReader::new(source), entry, dest, decode_legacy)
+}
+
+fn extract_tar_entry(
+    reader: impl Read,
+    entry: &str,
+    dest: &Path,
+    decode_legacy: &dyn Fn(&[u8]) -> String,
+) -> Result<bool, ArchiveError> {
+    let mut archive = tar::Archive::new(reader);
+    let entries = archive
+        .entries()
+        .map_err(|source| ArchiveError::NotTar { source })?;
+    for file in entries {
+        let mut file = file.map_err(|source| ArchiveError::CorruptTar { source })?;
+        let path = display_name(&file.path_bytes(), decode_legacy);
+        if file.header().entry_type() == tar::EntryType::Directory || path != entry {
+            continue;
+        }
+        copy_entry_to(&mut file, dest)?;
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+fn copy_entry_to(reader: &mut impl Read, dest: &Path) -> Result<(), ArchiveError> {
+    if let Some(parent) = dest.parent() {
+        fs::create_dir_all(parent).map_err(|source| ArchiveError::Create {
+            path: parent.to_path_buf(),
+            source,
+        })?;
+    }
+    let mut out = File::create(dest).map_err(|source| ArchiveError::Create {
+        path: dest.to_path_buf(),
+        source,
+    })?;
+    io::copy(reader, &mut out).map_err(|source| ArchiveError::Read {
+        path: dest.to_path_buf(),
+        source,
+    })?;
+    out.flush().map_err(|source| ArchiveError::Write {
+        path: dest.to_path_buf(),
+        source,
+    })?;
+    Ok(())
 }
 
 /// Lists an archive file of any kind without extracting it; see [`list`].
@@ -1986,6 +2454,28 @@ mod tests {
     }
 
     #[test]
+    fn extracts_one_entry_by_its_archive_path() {
+        let sb = Sandbox::new("zip-one");
+        let zip = sb.0.join("a.zip");
+        write_zip(&zip, &[(b"dir/report.txt", b"hello"), (b"b.bin", b"xy")]);
+        let dest = sb.0.join("out").join("report.txt");
+        let read = File::open(&zip).unwrap();
+        assert!(
+            extract_entry(ArchiveKind::Zip, read, "dir/report.txt", &dest, &fake_big5).unwrap()
+        );
+        assert_eq!(fs::read(&dest).unwrap(), b"hello");
+        let read = File::open(&zip).unwrap();
+        assert!(
+            !extract_entry(ArchiveKind::Zip, read, "dir/missing.txt", &dest, &fake_big5).unwrap()
+        );
+        let read = File::open(&zip).unwrap();
+        assert!(matches!(
+            extract_entry(ArchiveKind::Rar, read, "x", &dest, &fake_big5),
+            Err(ArchiveError::EntryUnsupported { format: "RAR" })
+        ));
+    }
+
+    #[test]
     fn extracts_zip_with_nested_dirs_and_chinese_names() {
         // CJK names are the point here: they must extract to the same Unicode paths.
         let sb = Sandbox::new("zip");
@@ -2403,6 +2893,16 @@ mod tests {
         .unwrap();
         assert_eq!((short.items.len(), short.files + short.dirs), (2, 9));
 
+        // One entry by itself, without extracting the archive.
+        let one = sb.0.join("one").join("報告.txt");
+        let read = File::open(&path).unwrap();
+        assert!(extract_entry(ArchiveKind::SevenZip, read, CJK_FILE, &one, &fake_big5).unwrap());
+        assert_eq!(fs::read_to_string(&one).unwrap(), "hello");
+        let read = File::open(&path).unwrap();
+        assert!(
+            !extract_entry(ArchiveKind::SevenZip, read, "missing.txt", &one, &fake_big5).unwrap()
+        );
+
         let dest = sb.0.join(folder_name_for("專案.7z"));
         let cancel = AtomicBool::new(false);
         let seen = Mutex::new(Vec::new());
@@ -2774,10 +3274,17 @@ mod tests {
         )
         .unwrap();
         assert_eq!(fs::read_to_string(dest.join("a.txt")).unwrap(), "xz data");
+        let one = sb.0.join("one.txt");
+        assert!(extract_entry_path(ArchiveKind::TarXz, &path, "a.txt", &one, &fake_big5).unwrap());
+        assert_eq!(fs::read_to_string(one).unwrap(), "xz data");
     }
 
     #[cfg(windows)]
     #[test]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one scenario through the fallback: list, extract, then one entry"
+    )]
     fn tar_exe_fallback_extracts_safely() {
         let Some(tar) = system_tar() else {
             return;
@@ -2805,6 +3312,19 @@ mod tests {
         let dest = sb.0.join("out");
         fs::create_dir_all(&dest).unwrap();
         fs::write(dest.join("keep.txt"), "user data").unwrap();
+        let one = sb.0.join("one.txt");
+        assert!(
+            bsdtar::extract_entry(
+                &tar,
+                ArchiveKind::TarXz,
+                &path,
+                "keep.txt",
+                &one,
+                &fake_big5
+            )
+            .unwrap()
+        );
+        assert_eq!(fs::read_to_string(one).unwrap(), "from archive");
         let cancel = AtomicBool::new(false);
         let seen = Mutex::new(Vec::new());
         let progress = |p: ExtractProgress| seen.lock().push(p);
@@ -2921,5 +3441,140 @@ mod tests {
 "
         .repeat(2000);
         assert!(compresses_well(&text.as_bytes()[..SAMPLE_LEN]));
+    }
+
+    /// Every entry of a zip with its bytes, in archive order.
+    fn zip_contents(path: &Path) -> Vec<(String, Vec<u8>)> {
+        let mut zip = zip::ZipArchive::new(File::open(path).unwrap()).unwrap();
+        (0..zip.len())
+            .map(|i| {
+                let mut entry = zip.by_index(i).unwrap();
+                let mut bytes = Vec::new();
+                entry.read_to_end(&mut bytes).unwrap();
+                (entry.name().unwrap().into_owned(), bytes)
+            })
+            .collect()
+    }
+
+    #[test]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one archive through every kind of edit"
+    )]
+    fn zip_edits_rename_delete_and_add() {
+        let sb = Sandbox::new("edit-zip");
+        let file = sb.0.join("a.zip");
+        let decode = |_: &[u8]| String::new();
+        write_zip(
+            &file,
+            &[
+                (b"dir/", b""),
+                (b"dir/one.txt", b"one"),
+                (b"dir/two.txt", b"two"),
+                (b"top.txt", b"top"),
+            ],
+        );
+
+        // A folder is renamed with everything under it, without unpacking it.
+        let added = edit_zip(
+            &file,
+            &ZipChange::Rename {
+                from: "dir".into(),
+                to: "docs".into(),
+            },
+            &decode,
+        )
+        .unwrap();
+        assert_eq!(added, ["docs"]);
+        let entries = zip_contents(&file);
+        for (path, bytes) in [("docs/one.txt", b"one"), ("docs/two.txt", b"two")] {
+            assert!(
+                entries
+                    .iter()
+                    .any(|(name, body)| name == path && body == bytes),
+                "{path} is gone: {entries:?}"
+            );
+        }
+        assert!(!entries.iter().any(|(name, _)| name.starts_with("dir/")));
+
+        // A name already in the archive is refused, and the archive stays as it was.
+        let taken = edit_zip(
+            &file,
+            &ZipChange::Rename {
+                from: "top.txt".into(),
+                to: "docs".into(),
+            },
+            &decode,
+        );
+        assert!(matches!(taken, Err(ArchiveError::NameTaken { name }) if name == "docs"));
+        // Changing only the case of a name is a rename, not a collision.
+        edit_zip(
+            &file,
+            &ZipChange::Rename {
+                from: "top.txt".into(),
+                to: "TOP.txt".into(),
+            },
+            &decode,
+        )
+        .unwrap();
+
+        // Deleting a folder takes what is in it.
+        edit_zip(
+            &file,
+            &ZipChange::Delete {
+                paths: vec!["docs".into()],
+            },
+            &decode,
+        )
+        .unwrap();
+        assert_eq!(
+            zip_contents(&file),
+            [("TOP.txt".to_owned(), b"top".to_vec())]
+        );
+
+        // Added files and folders keep their names; taken ones get a number.
+        fs::write(sb.0.join("TOP.txt"), b"copy").unwrap();
+        fs::create_dir(sb.0.join("pics")).unwrap();
+        fs::write(sb.0.join("pics/a.jpg"), b"jpeg").unwrap();
+        let added = edit_zip(
+            &file,
+            &ZipChange::Add {
+                folder: String::new(),
+                sources: vec![sb.0.join("TOP.txt"), sb.0.join("pics")],
+            },
+            &decode,
+        )
+        .unwrap();
+        assert_eq!(added, ["TOP (2).txt", "pics"]);
+        let entries = zip_contents(&file);
+        for (path, bytes) in [
+            ("TOP (2).txt", b"copy".as_slice()),
+            ("pics/", b"".as_slice()),
+            ("pics/a.jpg", b"jpeg"),
+        ] {
+            assert!(
+                entries
+                    .iter()
+                    .any(|(name, body)| name == path && body == bytes),
+                "{path} is missing: {entries:?}"
+            );
+        }
+
+        // A new folder's name is made unique too.
+        let added = edit_zip(
+            &file,
+            &ZipChange::NewFolder {
+                folder: String::new(),
+                name: "pics".into(),
+            },
+            &decode,
+        )
+        .unwrap();
+        assert_eq!(added, ["pics (2)"]);
+        assert!(
+            zip_contents(&file)
+                .iter()
+                .any(|(name, _)| name == "pics (2)/")
+        );
     }
 }

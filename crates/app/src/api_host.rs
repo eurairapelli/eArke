@@ -18,6 +18,7 @@ use crate::{api, bench_index, commands, instance, platform};
 /// `open` and `run` here, for the UI thread. Returns the queue for the pipe.
 pub(crate) fn start_api(cx: &mut App, services: &Services) -> flume::Sender<api::Action> {
     let (tx, rx) = flume::unbounded::<api::Action>();
+    api::start_notifications();
     let queue = tx.clone();
     platform::sys::serve_window_requests(move |hwnd, request| {
         Some(api::serve(request, api::Target::Window(hwnd), &queue))

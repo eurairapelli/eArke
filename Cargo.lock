@@ -295,6 +295,7 @@ version = "0.12.3"
 dependencies = [
  "accesskit",
  "arke-core",
+ "arke-formats",
  "arke-indexd",
  "arke-notes",
  "arke-platform",
@@ -308,18 +309,22 @@ dependencies = [
  "gpui-pre",
  "gpui-pre-platform",
  "gpui-pre-windows",
+ "id3",
  "image",
  "log",
+ "md-5 0.11.0",
  "minisign",
  "minisign-verify",
  "parking_lot",
  "percent-encoding",
  "proptest",
  "raw-window-handle",
+ "regex",
  "rust-i18n",
  "rust-i18n-support",
  "serde",
  "serde_json",
+ "sha1",
  "sha2 0.11.1",
  "tempfile",
  "thiserror 2.0.21",
@@ -3484,6 +3489,17 @@ name = "icu_segmenter_data"
 version = "2.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "913a7d294ad056474749152107309fdee3ec17d2482d1ab70fdc61a81c64b9a3"
+
+[[package]]
+name = "id3"
+version = "1.17.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "978b6fd2b9abc73c8b8db74f2d011dfa04f0f3497b2f7789852dbae51fe5f9ae"
+dependencies = [
+ "bitflags 2.13.2",
+ "byteorder",
+ "flate2",
+]
 
 [[package]]
 name = "idna"
@@ -7041,7 +7057,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",

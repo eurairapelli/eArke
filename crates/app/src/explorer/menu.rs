@@ -172,6 +172,16 @@ pub(crate) enum MenuCommand {
     SetBackground,
     /// Import this `.json` as an Arke settings backup.
     ImportSettings,
+    /// Copy the photos and videos of a phone's folder into Pictures\Phone.
+    ImportPhotos,
+    /// Checksums of the selection: SHA-256, SHA-1 or MD5 copied, or a list checked.
+    Checksums(crate::checksums::ChecksumAction),
+    /// Find files with the same name, size and content in the folder shown.
+    FindDuplicates,
+    /// Rename the selection with find and replace, a format and numbering.
+    BatchRename,
+    /// The tags of the selection (Alt+T).
+    EditTags,
     /// Path bar: copy the address as plain text, without quotes.
     CopyAddress,
     /// Path bar: switch to typing a path.
@@ -211,6 +221,8 @@ pub(crate) enum MenuCommand {
         session: u64,
         id: u32,
     },
+    /// A command from `commands.json`, by its place in the list.
+    Custom(usize),
     /// A pinned Windows command known to show here, drawn before its source has answered
     /// (#278), by index in the menu's `coming` list. Clicked, it runs once the source is in.
     PinPending(usize),
@@ -285,7 +297,7 @@ const fn glyph_for(command: MenuCommand) -> Option<Icon> {
         C::Cut | C::DropMove | C::MoveToPeer => Icon::Cut,
         C::Copy | C::CopyAddress | C::DropCopy | C::CopyToPeer | C::CopyText => Icon::Copy,
         C::Paste => Icon::Paste,
-        C::Rename | C::EditAddress => Icon::Rename,
+        C::Rename | C::EditAddress | C::BatchRename => Icon::Rename,
         C::Delete | C::DeleteForever | C::ClearHistory | C::DropRecycle | C::DropDelete => {
             Icon::Trash
         }
@@ -295,6 +307,7 @@ const fn glyph_for(command: MenuCommand) -> Option<Icon> {
         C::Redo => Icon::Redo,
         C::OpenTerminal => Icon::Terminal,
         C::Compress => Icon::Zip,
+        C::ImportPhotos => Icon::PhoneFill,
         C::Refresh => Icon::Refresh,
         C::ViewDetails => Icon::ViewList,
         C::ViewIcons => Icon::ViewGrid,
@@ -306,6 +319,9 @@ const fn glyph_for(command: MenuCommand) -> Option<Icon> {
         C::Properties => Icon::Info,
         C::OpenWith(_) | C::OpenWithType(_) | C::ChooseApp => Icon::OpenWith,
         C::ImportSettings => Icon::Settings,
+        C::Checksums(_) => Icon::FtText,
+        C::FindDuplicates => Icon::Subfolders,
+        C::EditTags => Icon::Tag,
         C::SetBackground => Icon::Image,
         C::KeepOnDevice => Icon::Drive,
         C::OpenFileLocation | C::OpenHitLocation | C::GoToLinkTarget => Icon::Folder,

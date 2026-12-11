@@ -315,7 +315,17 @@ impl PendingDragOut {
 
 impl gpui::Global for PendingDragOut {}
 
-/// What the list drag in progress carries, read from the list as it started (#596). Hovering the
+/// An archive drag in progress: its entries are names inside an archive, not files, so nothing
+/// inside Arke takes them (a drag out gets extracted temp files instead, see
+/// [`DragPreview::stage_archive`]).
+pub(crate) struct ArchiveDrag {
+    source: gpui::EntityId,
+    ix: usize,
+}
+
+impl gpui::Global for ArchiveDrag {}
+
+/// What a list drag in progress carries, read from the list as it started (#596). Hovering the
 /// path bar, Back or a sidebar folder opens another folder in that same list on the way, so
 /// reading it again at the drop would take whatever is at the item's place in the new folder.
 /// Ends with the drag ([`end_list_drag`]).
@@ -368,6 +378,9 @@ pub(crate) fn end_list_drag(cx: &mut App) {
     }
     if cx.has_global::<RecycledDragStart>() {
         cx.remove_global::<RecycledDragStart>();
+    }
+    if cx.has_global::<ArchiveDrag>() {
+        cx.remove_global::<ArchiveDrag>();
     }
 }
 
@@ -462,7 +475,39 @@ impl DragPreview {
         let count = paths.len();
         let first = paths.first().cloned();
         let shelf = dragged.shelf.is_some();
-        if paths.iter().any(|p| arke_core::remote::is_remote(p)) {
+        // An archive's entries are names inside a file, not files: they are extracted to the temp
+        // folder before the drag can go anywhere, and nothing inside Arke takes them.
+        let items = dragged.items(cx);
+        let archive = dragged
+            .shelf
+            .is_none()
+            .then(|| dragged.source.upgrade())
+            .flatten()
+            .and_then(|source| {
+                let explorer = source.read(cx);
+                let archive = explorer.archive.as_ref()?;
+                Some((
+                    source.downgrade(),
+                    explorer.archive_extract_plan(&items),
+                    archive.file.clone(),
+                    archive.kind,
+                    explorer.services.clone(),
+                ))
+            });
+        let is_archive = archive.is_some();
+        if is_archive {
+            cx.set_global(ArchiveDrag {
+                source: dragged.source.entity_id(),
+                ix: dragged.ix,
+            });
+        } else if cx.has_global::<ArchiveDrag>() {
+            cx.remove_global::<ArchiveDrag>();
+        }
+        if let Some((source, plan, file, kind, services)) = archive {
+            if let Some(plan) = plan {
+                Self::stage_archive(source, plan, file, kind, id, count, &services, cx);
+            }
+        } else if paths.iter().any(|p| arke_core::remote::is_remote(p)) {
             if let Some(source) = dragged.source.upgrade() {
                 Self::stage_remote(paths, id, shelf, &source.read(cx).services.clone(), cx);
             }
@@ -476,7 +521,10 @@ impl DragPreview {
                 id,
             });
         }
-        if dragged.shelf.is_some() || dragged.parent_column {
+        if is_archive {
+            // The image is made from the extracted files, whose paths are known once they are
+            // there (`stage_archive`).
+        } else if dragged.shelf.is_some() || dragged.parent_column {
             // Shelf items and a parent column's row: Windows' own icon for the first one, nothing
             // read from disk here.
             if let (Some(path), Some(source)) = (first, dragged.source.upgrade()) {
@@ -618,6 +666,73 @@ impl DragPreview {
                 }
                 Ok(Err(err)) => log::info!("remote items not listed for drag out: {err}"),
                 _ => {}
+            });
+        })
+        .detach();
+    }
+
+    /// Extracts an archive drag's entries to the temp folder in the background (#515). Other
+    /// programs take real paths, so the drag goes out once they are there; until then it stays
+    /// in Arke.
+    fn stage_archive(
+        source: WeakEntity<Explorer>,
+        plan: super::archive::ExtractPlan,
+        file: PathBuf,
+        kind: arke_core::archive::ArchiveKind,
+        id: u64,
+        count: usize,
+        services: &super::Services,
+        cx: &mut App,
+    ) {
+        let (tx, rx) = flume::bounded(1);
+        let fs = Arc::clone(&services.fs);
+        let shell = Arc::clone(&services.shell);
+        spawn_thread("drag-archive", move || {
+            let decode = |bytes: &[u8]| shell.decode_ansi(bytes);
+            let _ = tx.send(super::archive::stage_drag(
+                fs.as_ref(),
+                kind,
+                &file,
+                &plan,
+                &decode,
+            ));
+        });
+        let services = services.clone();
+        cx.spawn(async move |cx| {
+            let Ok(staged) = rx.recv_async().await else {
+                return;
+            };
+            cx.update(|cx| match staged {
+                Ok(staged) if cx.has_active_drag() && DRAG_ID.load(Ordering::Relaxed) == id => {
+                    let first = staged.items.first().cloned();
+                    cx.set_global(PendingDragOut {
+                        paths: staged.paths,
+                        remote: None,
+                        image: None,
+                        shelf: false,
+                        recycled: None,
+                        id,
+                    });
+                    if let Some((first, is_dir)) = first {
+                        let job = shelf_image_job(first, is_dir, count);
+                        Self::prepare_image(job, id, &services, cx);
+                    }
+                    // The drag-out watch draws its listener once there is something to hand over.
+                    cx.refresh_windows();
+                }
+                Ok(staged) => {
+                    // The drag ended before its entries were needed.
+                    let _ = std::fs::remove_dir_all(&staged.root);
+                }
+                Err(error) => {
+                    log::info!("archive entries not extracted for drag out: {error}");
+                    if let Some(source) = source.upgrade() {
+                        source.update(cx, |explorer, cx| {
+                            explorer.error = Some(error);
+                            cx.notify();
+                        });
+                    }
+                }
             });
         })
         .detach();
@@ -1071,6 +1186,16 @@ impl FileDrag {
     /// once the tab they came from is gone.
     pub(crate) fn files(dragged: &DraggedFiles, cx: &App) -> Option<Self> {
         dragged.source.upgrade()?;
+        // An archive's entries are names inside a file, not files: only a drag out takes them,
+        // through the temp files it stages, and nothing inside Arke does.
+        if dragged.shelf.is_none()
+            && dragged.recycled.is_none()
+            && cx.try_global::<ArchiveDrag>().is_some_and(|drag| {
+                drag.source == dragged.source.entity_id() && drag.ix == dragged.ix
+            })
+        {
+            return None;
+        }
         if let Some(recycled) = dragged.recycled_items(cx) {
             let paths = recycled
                 .items

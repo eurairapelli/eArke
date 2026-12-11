@@ -29,6 +29,51 @@ fn ctrl_wheel(cx: &mut VisualTestContext, view: &Entity<Explorer>, notches: f32)
     cx.run_until_parked();
 }
 
+/// #1070: with smooth scrolling on, a wheel notch is held for a glide instead of jumping; off,
+/// the native instant path stays.
+#[gpui::test]
+fn smooth_scrolling_glides_the_list(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_many(r"C:\s", 200);
+    let (view, cx) = setup(cx, fs, Arc::default(), r"C:\s");
+    wait_until(cx, &view, "load", loaded(r"C:\s"));
+    let list = view.update(cx, |v, _| v.list_bounds_for_test());
+    let max = view.update(cx, |v, _| v.list_scroll_max_for_test().y);
+    assert!(max > px(0.), "the list scrolls: {max:?}");
+    let at = list.origin + point(px(80.), px(60.));
+    let event = || ScrollEvent {
+        position: at,
+        delta: ScrollDelta::Lines(point(0., -3.)),
+        ..ScrollEvent::default()
+    };
+    let offset = |cx: &mut VisualTestContext| view.update(cx, |v, _| v.list_scroll_for_test().y);
+
+    // Off by default: the same event scrolls at once.
+    cx.simulate_event(event());
+    cx.run_until_parked();
+    let instantly = offset(cx);
+    assert!(instantly < px(0.), "native scrolling: {instantly:?}");
+
+    // On: the wheel is held, then the list glides to the same kind of offset.
+    view.update(cx, |v, _| v.set_list_scroll_for_test(px(0.)));
+    cx.update(|_, cx| {
+        SettingsStore::global(cx).update(cx, |s, cx| s.update(|st| st.smooth_scroll = true, cx));
+    });
+    cx.run_until_parked();
+    cx.simulate_event(event());
+    assert_eq!(offset(cx), px(0.), "the wheel started a glide, not a jump");
+    for _ in 0..8 {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(16));
+        cx.run_until_parked();
+    }
+    let glided = offset(cx);
+    assert!(
+        glided < px(0.) && glided >= px(-f32::from(max)),
+        "the glide moves within the list: {glided:?} (max {max:?})"
+    );
+}
+
 /// #990: in the icon view Shift+Right and Shift+Left extend the selection an item at a time; in
 /// Details they do nothing.
 #[gpui::test]

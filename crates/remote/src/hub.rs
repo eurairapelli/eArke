@@ -1,6 +1,8 @@
 //! [`Remotes`]: every remote server Arke talks to, and the phones on this PC (`mtp.rs`), behind
 //! one blocking API for background threads. Keeps one SFTP connection per server (reconnecting once if it dropped), the
-//! passwords typed this session, and a download cache for previews and opened files.
+//! passwords typed this session, and a download cache for previews and opened files. Reads and
+//! writes (new folders and files, uploads, renames, moves and deletes) work the same way for
+//! servers and phones.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -324,6 +326,14 @@ impl Remotes {
         })
     }
 
+    /// Free space of the phone storage holding `url`, when it is a phone and the device says.
+    pub fn free_space(&self, url: &RemoteUrl) -> RemoteResult<Option<u64>> {
+        if url.scheme.is_mtp() {
+            return self.portable.free_space(&url.host, &url.path);
+        }
+        Ok(None)
+    }
+
     /// One item.
     pub fn stat(&self, url: &RemoteUrl) -> RemoteResult<Entry> {
         if url.scheme.is_mtp() {
@@ -360,7 +370,7 @@ impl Remotes {
     /// Creates a folder.
     pub fn mkdir(&self, url: &RemoteUrl) -> RemoteResult<()> {
         if url.scheme.is_mtp() {
-            return Err(RemoteError::ReadOnly);
+            return self.portable.mkdir(&url.host, &url.path);
         }
         if url.scheme.is_dav() {
             return self.dav(url).mkdir(&url.path);
@@ -374,9 +384,6 @@ impl Remotes {
 
     /// Creates an empty file; fails if the name is taken.
     pub fn create_empty(&self, url: &RemoteUrl) -> RemoteResult<()> {
-        if url.scheme.is_mtp() {
-            return Err(RemoteError::ReadOnly);
-        }
         if self.stat(url).is_ok() {
             return Err(RemoteError::Exists);
         }
@@ -385,8 +392,14 @@ impl Remotes {
 
     /// Renames or moves on the same server; never replaces an existing item.
     pub fn rename(&self, from: &RemoteUrl, to: &RemoteUrl) -> RemoteResult<()> {
-        if from.scheme.is_mtp() {
-            return Err(RemoteError::ReadOnly);
+        if from.scheme.is_mtp() || to.scheme.is_mtp() {
+            // A phone moves its own items; anything else is a copy, done by the caller.
+            if !from.scheme.is_mtp() || !to.scheme.is_mtp() || from.host != to.host {
+                return Err(RemoteError::Server(
+                    "a phone accepts moves only on the same phone".into(),
+                ));
+            }
+            return self.portable.rename(&from.host, &from.path, &to.path);
         }
         if from.scheme.is_dav() {
             let is_dir = self.stat(from)?.is_dir_like();
@@ -403,7 +416,10 @@ impl Remotes {
     /// server: the caller must have confirmed.
     pub fn delete(&self, url: &RemoteUrl, sink: &dyn TransferSink) -> RemoteResult<()> {
         if url.scheme.is_mtp() {
-            return Err(RemoteError::ReadOnly);
+            if sink.cancelled() {
+                return Err(RemoteError::Cancelled);
+            }
+            return self.portable.delete(&url.host, &url.path);
         }
         let entry = self.stat(url)?;
         if url.scheme.is_dav() {
@@ -537,7 +553,9 @@ impl Remotes {
     ) -> RemoteResult<()> {
         let _ = source;
         if url.scheme.is_mtp() {
-            return Err(RemoteError::ReadOnly);
+            return self
+                .portable
+                .create_file(&url.host, &url.path, reader, len, sink);
         }
         if url.scheme.is_dav() {
             let mut last = 0u64;

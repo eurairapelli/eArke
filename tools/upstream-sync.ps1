@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Sincroniza (fetch) os portais upstream 'koimsurai' e 'arkeru' e lista melhorias ainda nao integradas na branch atual.
 #>

@@ -404,6 +404,44 @@ const SURFACES: &[Surface] = &[
         sources: &["dialog:archive-password"],
     },
     Surface {
+        name: "duplicate files",
+        kind: Kind::Dialog,
+        open: |ws, cx| {
+            let view = view_of(ws, cx);
+            view.update_in(cx, |view, window, cx| {
+                view.start_duplicate_scan(window, cx);
+            });
+            wait_until(cx, &view, "the dialog is open", |view| {
+                view.dup_dialog.is_some()
+            });
+        },
+        sources: &["dialog:duplicates"],
+    },
+    Surface {
+        name: "batch rename",
+        kind: Kind::Dialog,
+        open: |ws, cx| {
+            on_a_file(ws, cx);
+            cx.dispatch_action(crate::explorer::BatchRename);
+        },
+        sources: &["dialog:batch-rename"],
+    },
+    Surface {
+        name: "tags",
+        kind: Kind::Dialog,
+        open: |ws, cx| {
+            on_a_file(ws, cx);
+            cx.dispatch_action(crate::explorer::EditTags);
+        },
+        sources: &["dialog:tag-editor"],
+    },
+    Surface {
+        name: "saved searches",
+        kind: Kind::Dialog,
+        open: |_, cx| cx.dispatch_action(crate::explorer::SavedSearches),
+        sources: &["dialog:saved-searches-dialog"],
+    },
+    Surface {
         name: "empty the Recycle Bin",
         kind: Kind::Dialog,
         open: |ws, cx| {
@@ -1187,6 +1225,10 @@ keyboard_reach_tests! {
     name_conflict_by_keyboard => "name conflict",
     network_drive_by_keyboard => "network drive",
     archive_password_by_keyboard => "archive password",
+    duplicate_files_by_keyboard => "duplicate files",
+    batch_rename_by_keyboard => "batch rename",
+    tags_by_keyboard => "tags",
+    saved_searches_by_keyboard => "saved searches",
     empty_bin_by_keyboard => "empty the Recycle Bin",
     workspaces_by_keyboard => "workspaces",
     remove_arke_by_keyboard => "remove Arke",

@@ -681,6 +681,22 @@ const SHARED_STATE: &[(&str, &str)] = &[
         "api.rs WINDOWS",
         "what the integration API reports of each window; never drawn",
     ),
+    (
+        "api.rs SUBSCRIPTIONS",
+        "client windows waiting for folder and selection events; never drawn",
+    ),
+    (
+        "api.rs NEXT_SUBSCRIPTION",
+        "the id the next subscription gets; never drawn",
+    ),
+    (
+        "api.rs NOTIFY",
+        "the queue of events for client windows, read by its own thread; never drawn",
+    ),
+    (
+        "explorer/batch_rename.rs NEXT_BATCH",
+        "a counter for the batch rename dialog's token; never drawn",
+    ),
     ("brand.rs LARGE", "the logo, decoded once; never changes"),
     ("brand.rs SMALL", "the logo, decoded once; never changes"),
     (
@@ -699,6 +715,10 @@ const SHARED_STATE: &[(&str, &str)] = &[
     (
         "explorer.rs PROCESS_START",
         "process start time for timing logs; set once",
+    ),
+    (
+        "explorer/archive.rs NEXT_TEMP",
+        "id counter for temp extractions; never drawn",
     ),
     (
         "explorer/columns.rs NEXT_LISTING",
@@ -928,6 +948,10 @@ const SHARED_STATE: &[(&str, &str)] = &[
     ),
     (
         "prefs.rs SHOW_SIZE",
+        "display preference: set only in prefs::apply, which bumps prefs::Revision",
+    ),
+    (
+        "prefs.rs SHOW_TAGS",
         "display preference: set only in prefs::apply, which bumps prefs::Revision",
     ),
     (
@@ -1209,6 +1233,10 @@ const NOT_DRAWN: &[(&str, &str)] = &[
         "the shortcuts last applied; read when the settings change",
     ),
     (
+        "explorer/dnd.rs ArchiveDrag",
+        "a drag out of an archive; read by the drop policy, never drawn",
+    ),
+    (
         "explorer/dnd.rs DraggingOutside",
         "set and removed with a window refresh (`Workspace`'s hand-off to Windows)",
     ),
@@ -1256,6 +1284,10 @@ const NOT_DRAWN: &[(&str, &str)] = &[
     (
         "op_center.rs ToastDelays",
         "progress toast delays; each one's timer notifies its view",
+    ),
+    (
+        "custom_commands.rs GlobalCommands",
+        "holds the CommandStore entity, read when a context menu opens",
     ),
     (
         "quick_access.rs State",
@@ -1659,6 +1691,10 @@ const TEST_HOOKS: &[(&str, &str)] = &[
         REACHES,
     ),
     (
+        "app/workspace/settings_panel.rs tint_input_for_test",
+        REACHES,
+    ),
+    (
         "app/workspace/settings_panel.rs dropdown_cursor_for_test",
         DRAWN,
     ),
@@ -1791,13 +1827,18 @@ fn test_hooks(source: &str) -> Vec<(usize, String)> {
 const WINDOW_REFRESHES: &[(&str, usize, &str)] = &[
     (
         "follow_settings.rs",
-        2,
-        "the language, and Windows' names for file types: every text drawn can change",
+        3,
+        "the language, the file icon set, and Windows' names for file types: every text or icon drawn can change",
     ),
     (
         "workspace/pindrop.rs",
         1,
         "the pin zone's folder check during a drag (PinDrop, listed in NOT_DRAWN)",
+    ),
+    (
+        "explorer/dnd.rs",
+        1,
+        "an archive drag's extracted files are ready; the watch that hands them to Windows is drawn only once they are",
     ),
 ];
 

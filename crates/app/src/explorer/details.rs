@@ -622,8 +622,9 @@ impl Explorer {
                 _ => px(0.),
             },
             Col::Dimensions => text_w(&self.dimensions_text(entry), theme::fs_12()),
-            // Only search results have it.
-            Col::Location => px(0.),
+            // The tags' text comes from the tag store, so the header sizes that column; Location
+            // only exists in search results.
+            Col::Tags | Col::Location => px(0.),
         }
     }
 
@@ -682,7 +683,7 @@ impl Explorer {
     // ───────────────────────── Cells ─────────────────────────
 
     /// A Details row's cells after Name, in the header's order.
-    pub(super) fn detail_cells(&self, entry: &Entry) -> Vec<AnyElement> {
+    pub(super) fn detail_cells(&self, entry: &Entry, cx: &gpui::App) -> Vec<AnyElement> {
         self.detail_columns()
             .map(|col| match col {
                 Col::Modified | Col::Created => {
@@ -700,6 +701,17 @@ impl Explorer {
                 Col::Attributes => text_cell(col, entry.attribute_letters()),
                 Col::LinkTarget => self.link_target_cell(entry),
                 Col::Dimensions => text_cell(col, self.dimensions_text(entry)),
+                Col::Tags => {
+                    let text = self
+                        .model
+                        .as_ref()
+                        .and_then(|model| {
+                            crate::tags::TagStore::get(cx)
+                                .map(|store| store.tags_text(&model.path.join(&*entry.name)))
+                        })
+                        .unwrap_or_default();
+                    text_cell(col, text)
+                }
                 // Never listed after Name (Location only exists in search results).
                 Col::Name | Col::Location => div().into_any_element(),
             })

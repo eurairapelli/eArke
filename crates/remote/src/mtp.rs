@@ -6,15 +6,16 @@
 //! keeps the ids it has seen by path, so a path resolves without listing every folder above it
 //! each time.
 //!
-//! This first version only reads: browsing, copying to the PC, opening a file (downloaded to the
-//! cache first, like any remote file). Nothing on the phone is changed ([`RemoteError::ReadOnly`]),
-//! so a mistake here can't cost anyone their photos.
+//! Browsing, copying in and out, opening a file (downloaded to the cache first, like any remote
+//! file), new folders and files, renaming, moving and deleting all work. Deleting is permanent
+//! (there is no recycle bin on a phone), and an upload never replaces a file that is there: the
+//! caller settles name conflicts first, as it does for servers.
 //!
 //! MTP does one thing at a time and is slow; a phone with its screen locked refuses access
 //! ([`RemoteError::Locked`]), and an Android phone shares its files only in "File transfer" mode.
 //! An iPhone shows its photos (DCIM) only, read-only.
 
-use std::io::Write;
+use std::io::{Read, Write};
 use std::time::SystemTime;
 
 use arke_core::{Entry, EntryKind};
@@ -75,6 +76,10 @@ pub trait Portable: Send + Sync {
         let _ = (device, path);
         Ok(None)
     }
+    /// Free space of the storage holding `path`, when the device knows it.
+    fn free_space(&self, _: &str, _: &str) -> RemoteResult<Option<u64>> {
+        Ok(None)
+    }
     /// Copies the file at `path` into `out`, at most `max` bytes, reporting to `sink`; returns
     /// the bytes copied.
     fn read(
@@ -85,6 +90,22 @@ pub trait Portable: Send + Sync {
         max: u64,
         sink: &dyn TransferSink,
     ) -> RemoteResult<u64>;
+    /// Creates the folder at `path`; its parent must be there and nothing may have that name.
+    fn mkdir(&self, device: &str, path: &str) -> RemoteResult<()>;
+    /// Creates the file at `path` with `len` bytes from `data`, reporting to `sink`. Nothing may
+    /// have that name already (a phone would otherwise keep both).
+    fn create_file(
+        &self,
+        device: &str,
+        path: &str,
+        data: &mut dyn Read,
+        len: u64,
+        sink: &dyn TransferSink,
+    ) -> RemoteResult<()>;
+    /// Deletes the file or folder at `path` permanently, a folder with everything in it.
+    fn delete(&self, device: &str, path: &str) -> RemoteResult<()>;
+    /// Moves the item at `from` to `to` on the same device, renaming it if the names differ.
+    fn rename(&self, device: &str, from: &str, to: &str) -> RemoteResult<()>;
 }
 
 /// No devices (other platforms; tests that don't need any).
@@ -108,6 +129,25 @@ impl Portable for NoDevices {
         _: u64,
         _: &dyn TransferSink,
     ) -> RemoteResult<u64> {
+        Err(RemoteError::NotFound)
+    }
+    fn mkdir(&self, _: &str, _: &str) -> RemoteResult<()> {
+        Err(RemoteError::NotFound)
+    }
+    fn create_file(
+        &self,
+        _: &str,
+        _: &str,
+        _: &mut dyn Read,
+        _: u64,
+        _: &dyn TransferSink,
+    ) -> RemoteResult<()> {
+        Err(RemoteError::NotFound)
+    }
+    fn delete(&self, _: &str, _: &str) -> RemoteResult<()> {
+        Err(RemoteError::NotFound)
+    }
+    fn rename(&self, _: &str, _: &str, _: &str) -> RemoteResult<()> {
         Err(RemoteError::NotFound)
     }
 }
@@ -157,6 +197,19 @@ pub fn is_portable(info: &DeviceInfo) -> bool {
 /// `/a/b` -> `["a", "b"]`; `/` -> `[]`.
 pub fn segments(path: &str) -> Vec<&str> {
     path.split('/').filter(|s| !s.is_empty()).collect()
+}
+
+/// `/a/b` -> `("b", "/a")`: the item's name and the folder holding it; `None` for the device
+/// root, which has neither.
+pub fn split_name(path: &str) -> Option<(&str, String)> {
+    let names = segments(path);
+    let (name, parent) = names.split_last()?;
+    let parent = if parent.is_empty() {
+        "/".to_owned()
+    } else {
+        format!("/{}", parent.join("/"))
+    };
+    Some((name, parent))
 }
 
 #[cfg(test)]
@@ -226,5 +279,15 @@ mod tests {
             segments("/Internal shared storage/DCIM"),
             ["Internal shared storage", "DCIM"]
         );
+        assert_eq!(
+            split_name("/Internal shared storage/DCIM"),
+            Some(("DCIM", "/Internal shared storage".to_owned()))
+        );
+        assert_eq!(
+            split_name("/DCIM/a.jpg"),
+            Some(("a.jpg", "/DCIM".to_owned()))
+        );
+        assert_eq!(split_name("/DCIM"), Some(("DCIM", "/".to_owned())));
+        assert_eq!(split_name("/"), None);
     }
 }

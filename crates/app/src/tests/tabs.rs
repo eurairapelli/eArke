@@ -496,6 +496,60 @@ fn saved_workspaces_save_open_and_show_in_ctrl_t(cx: &mut TestAppContext) {
     );
 }
 
+/// A workspace set to stay live follows the tabs opened in it (#1064).
+#[gpui::test]
+fn a_live_workspace_follows_the_open_tabs(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\t", vec![dir("one"), dir("x")]);
+    fs.insert_many(r"C:\t\one", 1);
+    fs.insert_many(r"C:\t\x", 1);
+    let (ws, cx) = setup_workspace(cx, fs, r"C:\t");
+    let first = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &first, "load", loaded(r"C:\t"));
+    open_tabs(&ws, cx, &[r"C:\t\one"]);
+    cx.dispatch_action(OpenWorkspaces);
+    cx.run_until_parked();
+    save_workspace_as(cx, "Work");
+
+    // The clock button on its row turns live mode on.
+    cx.dispatch_action(OpenWorkspaces);
+    cx.run_until_parked();
+    click_row_button(cx, "ws-auto-0");
+    assert!(
+        cx.update(|_, cx| {
+            WorkspaceStore::global(cx)
+                .read(cx)
+                .workspaces()
+                .get("Work")
+                .is_some_and(|w| w.live)
+        }),
+        "live"
+    );
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+
+    // A tab opened while the workspace is shown is saved back to it, here as another workspace
+    // would replace the tabs: the workspace being left keeps them (#1064).
+    ws.update_in(cx, |ws, window, cx| {
+        ws.open_tab(p(r"C:\t\x"), 1, true, window, cx);
+        ws.open_saved_workspace("Work", window, cx);
+    });
+    cx.run_until_parked();
+    let saved = cx.update(|_, cx| {
+        WorkspaceStore::global(cx)
+            .read(cx)
+            .workspaces()
+            .get("Work")
+            .cloned()
+    });
+    let saved = saved.expect("Work");
+    assert_eq!(saved.tabs.len(), 3, "follows the open tabs");
+    assert!(
+        saved.tabs.iter().any(|t| t.panes == [p(r"C:\t\x")]),
+        "the new tab is in it"
+    );
+}
+
 /// The saved workspace a window shows is named beside the tabs (#269): once the tabs are saved
 /// as one or one is opened, following a rename, and gone once its tabs are closed or it is
 /// deleted.

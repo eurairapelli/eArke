@@ -288,6 +288,27 @@ pub(crate) static COMMANDS: &[Command] = &[
         crate::explorer::Refresh
     ),
     command!(
+        files "import_photos",
+        EXPLORER,
+        [],
+        crate::explorer::ImportPhotos
+    ),
+    command!(
+        "find_duplicates",
+        EXPLORER,
+        [],
+        crate::explorer::FindDuplicates
+    ),
+    command!("batch_rename", EXPLORER, [], crate::explorer::BatchRename),
+    command!("edit_tags", EXPLORER, ["alt-t"], crate::explorer::EditTags),
+    command!(
+        "saved_searches",
+        EXPLORER,
+        [],
+        crate::explorer::SavedSearches
+    ),
+    command!("save_search", EXPLORER, [], crate::explorer::SaveSearch),
+    command!(
         "toggle_search_mode",
         EXPLORER,
         ["alt-s"],

@@ -8,7 +8,8 @@
 //!   to another folder; refreshes when a listing changes.
 //! - **Saved workspaces**: the open tabs, with their splits, folders and the folders expanded in
 //!   their lists, saved under a name (`saved_workspaces.rs`). Opening one replaces the open tabs;
-//!   pinned tabs stay. One is changed only when asked ("Update with current tabs", #445).
+//!   pinned tabs stay. A workspace changes when updated by hand ("Update with current tabs", #445)
+//!   or, when set to stay live, as its tabs change and before another one replaces them (#1064).
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -391,6 +392,8 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // The workspace being left, if it stays live, keeps the tabs opened in it (#1064).
+        self.save_live_workspace_now(cx);
         let saved: Option<SavedWorkspace> = WorkspaceStore::global(cx)
             .read(cx)
             .workspaces()
@@ -460,6 +463,40 @@ impl Workspace {
             .unwrap_or(0);
         self.focus_active(window, cx);
         cx.notify();
+    }
+
+    /// The shown workspace's name and the open tabs, when it is set to stay live (#1064).
+    fn live_workspace_snapshot(&self, cx: &App) -> Option<(String, crate::settings::Session)> {
+        let shown = self.saved.shown.as_ref()?;
+        let live = WorkspaceStore::try_global(cx).is_some_and(|store| {
+            store
+                .read(cx)
+                .workspaces()
+                .get(&shown.name)
+                .is_some_and(|w| w.live)
+        });
+        if !live {
+            return None;
+        }
+        let snapshot = self.workspace_snapshot(cx);
+        (!snapshot.tabs.is_empty()).then(|| (shown.name.clone(), snapshot))
+    }
+
+    /// Saves the shown live workspace's tabs now, before another one replaces them.
+    fn save_live_workspace_now(&self, cx: &mut App) {
+        let Some((name, snapshot)) = self.live_workspace_snapshot(cx) else {
+            return;
+        };
+        save_live_snapshot(&name, snapshot, cx);
+    }
+
+    /// Saves the shown live workspace's tabs after this frame: tab changes are noticed while the
+    /// window draws, and entities aren't changed during a draw.
+    pub(super) fn save_live_workspace_deferred(&self, cx: &mut Context<Self>) {
+        let Some((name, snapshot)) = self.live_workspace_snapshot(cx) else {
+            return;
+        };
+        cx.defer(move |cx| save_live_snapshot(&name, snapshot, cx));
     }
 
     /// Opens one saved tab at the end; returns its id.
@@ -641,6 +678,18 @@ pub(crate) enum PanelEvent {
     Closed,
 }
 
+/// A workspace set to stay live gets `snapshot` in place of the tabs it holds (#1064).
+fn save_live_snapshot(name: &str, snapshot: crate::settings::Session, cx: &mut App) {
+    WorkspaceStore::global(cx).update(cx, |store, cx| {
+        store.update(
+            |w| {
+                let _ = w.save(name, snapshot.tabs.clone(), snapshot.active);
+            },
+            cx,
+        );
+    });
+}
+
 /// The Workspaces panel: a name field to save the open tabs, then the saved workspaces, each
 /// opened with a click and updated with the open tabs, renamed or deleted from its row. It saves
 /// and edits the list itself; only opening one, and Undo after updating or deleting one, go back
@@ -781,7 +830,7 @@ impl WorkspacesPanel {
 
     /// Puts the open tabs in the workspace `name` in place of the tabs it had, keeping its name
     /// and its place in the list (#445). Only when asked: a workspace is a starting point that
-    /// stays as saved. Undo is offered on the toast, as for deleting.
+    /// stays as saved unless it is live (#1064). Undo is offered on the toast, as for deleting.
     fn update_with_tabs(&mut self, name: &str, cx: &mut Context<Self>) {
         let (tabs, active) = (self.tabs.clone(), self.active);
         let before = WorkspaceStore::global(cx).update(cx, |store, cx| {
@@ -796,6 +845,14 @@ impl WorkspacesPanel {
         }
     }
 
+    /// Turns the workspace's live mode on or off (#1064).
+    fn set_live(name: &str, live: bool, cx: &mut Context<Self>) {
+        WorkspaceStore::global(cx).update(cx, |store, cx| {
+            store.update(|w| w.set_live(name, live), cx);
+        });
+        cx.notify();
+    }
+
     /// Deletes the workspace `name`. Undo is offered on the toast, not asked first: it can be
     /// put back as it was.
     fn delete(name: &str, cx: &mut Context<Self>) {
@@ -806,6 +863,10 @@ impl WorkspacesPanel {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one row: its name, tabs, live switch and the buttons shown on hover"
+    )]
     fn render_row(
         &self,
         ix: usize,
@@ -832,6 +893,8 @@ impl WorkspacesPanel {
         let update = saved.name.clone();
         let rename = saved.name.clone();
         let delete = saved.name.clone();
+        let auto = saved.name.clone();
+        let auto_on = saved.live;
         let panes: usize = saved.tabs.iter().map(|t| t.panes.len()).sum();
         let detail = if panes > saved.tabs.len() {
             tn!("workspaces.tabs_split", saved.tabs.len(), panes = panes).into_owned()
@@ -874,6 +937,19 @@ impl WorkspacesPanel {
                     .text_size(theme::fs_12())
                     .text_color(theme::text_subtle())
                     .child(detail),
+            )
+            .child(
+                row_button(("ws-auto", ix), Icon::Clock, t!("workspaces.auto_update"))
+                    .selected(auto_on)
+                    .icon_color(if auto_on {
+                        theme::signal()
+                    } else {
+                        theme::text_subtle()
+                    })
+                    .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
+                        cx.stop_propagation();
+                        Self::set_live(&auto, !auto_on, cx);
+                    })),
             )
             .child(
                 div()

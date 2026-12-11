@@ -31,19 +31,29 @@ pub(crate) fn apply_theme(window: &mut Window, cx: &mut App) {
     let look = SettingsStore::global(cx).read(cx).settings.clone();
     let accent = chosen_accent(look.accent);
     // Before the accent and tint: they are worked out against the dark palette.
+    theme::set_windows_style(look.theme == crate::settings::ThemeMode::Windows);
     theme::set_dark_gray(look.dark_shade == crate::settings::DarkShade::Gray);
     theme::set_sidebar_collapsed(look.sidebar_collapsed);
     theme::set_accent(accent);
-    theme::set_tint(match look.tint {
-        crate::settings::Tint::None | crate::settings::Tint::Paper => None,
-        crate::settings::Tint::Accent => Some(accent.unwrap_or(theme::ARKE_ACCENT)),
-        crate::settings::Tint::Color(color) => Some(color),
-    });
+    let (tint, custom) = match look.tint {
+        crate::settings::Tint::None | crate::settings::Tint::Paper => (None, false),
+        crate::settings::Tint::Accent => (Some(accent.unwrap_or(theme::ARKE_ACCENT)), false),
+        // A color of the user's own keeps its lightness too (a darker window); a preset keeps
+        // the theme's.
+        crate::settings::Tint::Color(color) => (
+            Some(color),
+            !theme::ACCENT_PRESETS
+                .iter()
+                .any(|&(_, preset)| preset == color),
+        ),
+    };
+    theme::set_tint_custom(tint, custom);
     // The sidebar and top bar in the file list's color (#576).
     theme::set_frame_paper(look.tint == crate::settings::Tint::Paper);
     crate::prefs::apply(&look, cx);
     theme::set_font(&look.font);
     theme::set_scale(look.ui_scale);
+    theme::set_text_scale(look.text_scale);
     theme::set_sidebar_base(look.sidebar_width);
     theme::set_density(look.density);
     theme::set_backdrop(look.background_image.clone().map(|path| {
@@ -69,7 +79,8 @@ pub(crate) fn apply_theme(window: &mut Window, cx: &mut App) {
     let chosen = match SettingsStore::global(cx).read(cx).settings.theme {
         crate::settings::ThemeMode::Light => Some(false),
         crate::settings::ThemeMode::Dark => Some(true),
-        crate::settings::ThemeMode::System => None,
+        // Both follow the system's light/dark mode.
+        crate::settings::ThemeMode::System | crate::settings::ThemeMode::Windows => None,
     };
     // Run as another account than the desktop's, "System" is the desktop's (#1118).
     let dark = forced

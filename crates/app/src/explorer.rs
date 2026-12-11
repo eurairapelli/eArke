@@ -25,7 +25,9 @@ mod menu;
 pub(crate) use menu::{
     ContextMenu as ContextMenuForTest, MenuCommand, MenuEntry as MenuEntryForTest,
 };
+mod archive;
 mod bar_layout;
+mod batch_rename;
 mod checks;
 mod cloud;
 mod columns;
@@ -36,6 +38,7 @@ mod conflicts;
 mod details;
 mod dimensions;
 mod dnd;
+mod duplicates;
 // The shared drop policy: every place that takes drops asks it (through `dnd.rs`).
 pub(crate) mod drop_policy;
 pub(crate) mod elevate;
@@ -63,6 +66,7 @@ mod preview;
 mod refresh_flash;
 #[cfg(test)]
 pub(crate) use refresh_flash::TINT as REFRESH_TINT;
+mod saved_searches;
 pub(crate) mod scope;
 mod search;
 pub(crate) mod search_select;
@@ -72,10 +76,12 @@ mod selection_totals;
 mod shelf_ops;
 pub(crate) mod similar;
 mod sizes;
+mod smooth;
 mod sort_filter;
 mod sortopts;
 mod status_chip;
 mod status_total;
+mod tag_editor;
 mod toolbar;
 mod top_bar;
 mod tree;
@@ -118,6 +124,8 @@ pub(crate) use confirm::{ConfirmButton, ConfirmKeys, confirm_keys};
 pub(crate) use conflicts::Answers;
 #[cfg(test)]
 pub(crate) use conflicts::Choice;
+#[cfg(test)]
+pub(crate) use ops::OpFollowUp;
 pub(crate) use ops::commit_problem;
 pub(crate) use ops::{
     CopyFiles, CutFiles, DeleteFiles, NewFolder, PasteFiles, RedoFileOp, RedoStack, RenameFile,
@@ -128,7 +136,7 @@ pub(crate) use ops::{changes_share_list, typing_problem};
 pub(crate) use view::buttons::{caption_buttons, ghost_button, ghost_button_signal};
 #[cfg(test)]
 pub(crate) use view::cells::{date_cell, location_box};
-pub(crate) use view::cells::{entry_visual, kind_icon};
+pub(crate) use view::cells::{entry_visual, kind_icon, kind_icon_in};
 pub(crate) use view::toasts::error_toast_keyed;
 
 use crate::bench::Bench;
@@ -184,6 +192,19 @@ actions!(
         GoBack,
         GoForward,
         Refresh,
+        /// Copies the photos and videos of a phone's folder into Pictures\Phone (no key by
+        /// default).
+        ImportPhotos,
+        /// Finds files with the same name, size and content in the folder shown.
+        FindDuplicates,
+        /// Renames the selection with find and replace, a format and numbering.
+        BatchRename,
+        /// Alt+T: the tags of the selection, as check boxes and a field for a new one.
+        EditTags,
+        /// The saved searches dialog.
+        SavedSearches,
+        /// The saved searches dialog, ready to name the current search.
+        SaveSearch,
         FocusPathBar,
         FocusFilter,
         FocusSearch,
@@ -310,6 +331,7 @@ pub(crate) fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-h", ToggleHidden, root),
         KeyBinding::new("ctrl-shift-c", CopyAsPath, root),
         KeyBinding::new("ctrl-shift-a", AddToShelf, root),
+        KeyBinding::new("alt-t", EditTags, root),
     ]);
     // Same as Explorer: Ctrl+Shift+6 details, Ctrl+Shift+1/2/3/4 extra large, large, medium and
     // small icons. The photo wall takes Ctrl+Shift+9, which Explorer leaves free (its 5, 7 and 8
@@ -397,6 +419,13 @@ pub(crate) enum AppEvent {
     /// A copy or move found names taken in its destination and waits for the user to say what to
     /// do about them (`conflicts.rs`, `conflict_dialog.rs`).
     ConflictAsk(Box<conflicts::Ask>),
+    /// A copy or move to a phone's root: its storages, to choose one first.
+    PhoneStorages {
+        op: crate::shell::FileOp,
+        follow: Box<ops::OpFollowUp>,
+        root: arke_core::remote::RemoteUrl,
+        result: Result<Vec<String>, String>,
+    },
     /// Status bar message (Ok) or error (Err), already as display text.
     Notice(Result<String, String>),
     /// Open this folder in Arke (e.g. a shortcut to a folder).
@@ -413,6 +442,47 @@ pub(crate) enum AppEvent {
     ExtractProgress {
         job: u64,
         progress: arke_core::archive::ExtractProgress,
+    },
+    /// An archive's contents were listed for browsing (#515).
+    ArchiveListing {
+        generation: u64,
+        /// The virtual path shown (`C:\a.zip\sub`).
+        path: PathBuf,
+        file: PathBuf,
+        kind: arke_core::archive::ArchiveKind,
+        /// `/`-separated folder in the archive; empty at the root.
+        folder: String,
+        result: Result<arke_core::archive::ArchiveListing, arke_core::archive::ArchiveError>,
+    },
+    /// A zip's contents were changed: entries added, renamed or deleted.
+    ArchiveEdited {
+        file: PathBuf,
+        /// `/`-separated folder in the archive the change was made in; empty at the root.
+        folder: String,
+        /// A new folder to start renaming once the archive is listed.
+        rename: Option<String>,
+        /// The names in that folder to select, or why the change failed.
+        result: Result<Vec<String>, String>,
+    },
+    /// An import of photos and videos from a phone finished.
+    PhoneImportDone {
+        job: Option<u64>,
+        result: Result<crate::phone_import::ImportSummary, String>,
+    },
+    /// Checksums were copied, or a list was checked.
+    ChecksumsDone {
+        job: Option<u64>,
+        result: Result<crate::checksums::Outcome, String>,
+    },
+    /// A duplicate scan finished.
+    DuplicatesFound {
+        job: Option<u64>,
+        result: Result<crate::duplicates::Scan, String>,
+    },
+    /// EXIF/ID3 dates were read for a batch rename dialog.
+    BatchRenameDates {
+        token: u64,
+        dates: Vec<(usize, (i32, u32, u32))>,
     },
     /// One subfolder's size finished (None if unreadable).
     FolderSize {
@@ -931,6 +1001,10 @@ pub(crate) struct Explorer {
     /// re-sort the list under it: each re-sort scrolls it back into view (#161).
     arrival_focus: Option<Arc<str>>,
     scroll: UniformListScrollHandle,
+    /// Browsing an archive's contents as a read-only folder (#515).
+    archive: Option<archive::Archive>,
+    /// The mouse wheel gliding the list (#1070).
+    smooth: smooth::SmoothScroll,
     list_focus: FocusHandle,
     /// The path bar: its text box, folder menus and autocomplete (`path_bar.rs` keeps it).
     path_bar: path_bar::PathBar,
@@ -1028,6 +1102,14 @@ pub(crate) struct Explorer {
     pub(crate) renders: u64,
     /// The confirmation dialog, open or fading out (`confirm.rs` keeps it).
     pub(crate) confirm_dialog: confirm::ConfirmDialog,
+    /// "Find duplicate files…", while its dialog is open (scanning or showing groups).
+    pub(crate) dup_dialog: Option<duplicates::DialogState>,
+    /// The "Batch rename" dialog, while it is open.
+    pub(crate) batch_rename: Option<batch_rename::DialogState>,
+    /// The tags editor, while it is open.
+    pub(crate) tag_editor: Option<tag_editor::State>,
+    /// The saved searches dialog, while it is open.
+    pub(crate) saved_searches: Option<saved_searches::State>,
     /// Items a recycle left because they are too big for the Recycle Bin, waiting to be asked
     /// about (the dialog needs a Window; asked during render, once no other dialog is open).
     pub(crate) too_big_ask: Option<(Vec<PathBuf>, ops::OpFollowUp)>,
@@ -1037,6 +1119,8 @@ pub(crate) struct Explorer {
     /// Items copies and moves kept back because the destination can't keep some of their
     /// properties, waiting to be asked about, one operation at a time (asked like `too_big_ask`).
     pub(crate) properties_ask: Vec<ops::PropertiesAsk>,
+    /// Copies and moves to a phone's root, waiting for their storage to be chosen.
+    pub(crate) phone_storage_ask: Vec<ops::PhoneStorageAsk>,
     /// Subfolder sizes, computed in the background.
     folder_sizes: sizes::FolderSizes,
     /// The folder's own size in the status row, once the item count was clicked (#775).
@@ -1115,6 +1199,8 @@ pub(crate) struct DisplayPrefs {
     pub(crate) status_chip: bool,
     /// Group details view by sort column (settings).
     pub(crate) group_rows: bool,
+    /// The mouse wheel glides the list (#1070).
+    pub(crate) smooth_scroll: bool,
     /// Show thumbnails in the grid (settings).
     pub(crate) show_thumbnails: bool,
     /// Read images and exe icons on network locations too (settings, off by default).
@@ -1144,6 +1230,7 @@ impl DisplayPrefs {
             show_checkboxes: settings.show_checkboxes,
             status_chip: settings.status_chip,
             group_rows: settings.group_rows,
+            smooth_scroll: settings.smooth_scroll,
             show_thumbnails: settings.show_thumbnails,
             network_thumbnails: settings.network_thumbnails,
             place_names: settings.place_names.clone(),
@@ -1272,9 +1359,15 @@ impl Explorer {
         // the periodic poll: the top bar's ring and overlay), Undo and Redo, the items cut to the
         // clipboard (drawn faded) and the column widths, which a drag in any window changes.
         subscriptions.extend(crate::redraw::follow(
-            Stores::OPS | Stores::UNDO | Stores::CUT | Stores::PREFS,
+            Stores::OPS | Stores::UNDO | Stores::CUT | Stores::PREFS | Stores::TAGS,
             cx,
         ));
+        // A `tag:` filter on screen matches another set of files once the tags change.
+        let tags = crate::tags::TagStore::global(cx);
+        subscriptions.push(cx.observe(&tags, |this, _, cx| {
+            this.ensure_filtered(cx);
+            cx.notify();
+        }));
 
         let list_focus = cx.focus_handle();
         window.focus(&list_focus, cx);
@@ -1325,6 +1418,8 @@ impl Explorer {
             scroll_to_cursor: None,
             arrival_focus: None,
             scroll: UniformListScrollHandle::new(),
+            archive: None,
+            smooth: smooth::SmoothScroll::new(),
             list_focus,
             path_bar: path_bar::PathBar::new(path_input),
             marquee: None,
@@ -1377,9 +1472,14 @@ impl Explorer {
             #[cfg(test)]
             renders: 0,
             confirm_dialog: confirm::ConfirmDialog::new(),
+            dup_dialog: None,
+            batch_rename: None,
+            tag_editor: None,
+            saved_searches: None,
             too_big_ask: None,
             admin_ask: None,
             properties_ask: Vec::new(),
+            phone_storage_ask: Vec::new(),
             folder_sizes: sizes::FolderSizes::default(),
             status_total: status_total::StatusTotal::default(),
             sel_totals: selection_totals::TotalsCache::default(),
@@ -1493,6 +1593,7 @@ impl Explorer {
             self.display.group_rows = settings.group_rows;
             self.ensure_sorted(cx);
         }
+        self.display.smooth_scroll = settings.smooth_scroll;
         self.display.show_thumbnails = settings.show_thumbnails;
         self.display.network_thumbnails = settings.network_thumbnails;
         self.display.place_names = settings.place_names.clone();

@@ -570,6 +570,7 @@ pub(super) static ROWS: &[Row] = &[
         appearance::dark_style,
     )
     .sub()
+    .when(appearance::dark_style_shown)
     .words(&["dark gray", "black"])
     .holds(plain!(dark_shade, |s| label_of(
         &appearance::dark_style_options(),
@@ -653,6 +654,13 @@ pub(super) static ROWS: &[Row] = &[
     .words(&["zoom", "size"])
     .holds(plain!(ui_scale, |s| Cow::Owned(format!("{}%", s.ui_scale)))),
     Row::new(
+        (P::Appearance, G::Type, 25),
+        "text-scale",
+        "settings.text_scale",
+        appearance::text_scale,
+    )
+    .words(&["font", "zoom", "size"]),
+    Row::new(
         (P::Appearance, G::Type, 30),
         "density",
         "settings.list_density",
@@ -720,6 +728,31 @@ pub(super) static ROWS: &[Row] = &[
     .words(&["cache"])
     .holds(on_off!(show_thumbnails)),
     Row::new(
+        (P::Browsing, G::Shown, 56),
+        "phone-storages",
+        "settings.phone_storages",
+        files::phone_storages,
+    )
+    .when(|p| !p.s.phone_storages.is_empty())
+    .words(&["phone", "storage", "sd card", "remember"])
+    .holds(Holds::Value(Value {
+        differs: |s, d| !s.phone_storages.is_empty() && s.phone_storages != d.phone_storages,
+        copy: |to, from| to.phone_storages.clone_from(&from.phone_storages),
+        words: |s| {
+            if s.phone_storages.is_empty() {
+                t!("settings.phone_storages_none")
+            } else {
+                Cow::Owned(
+                    s.phone_storages
+                        .values()
+                        .cloned()
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                )
+            }
+        },
+    })),
+    Row::new(
         (P::Browsing, G::Shown, 60),
         "network-thumbnails",
         "settings.network_thumbnails",
@@ -734,6 +767,12 @@ pub(super) static ROWS: &[Row] = &[
         files::folder_sizes,
     )
     .holds(on_off!(folder_sizes)),
+    Row::new(
+        (P::Browsing, G::Shown, 80),
+        "icon-style",
+        "settings.icon_style",
+        files::icon_style,
+    ),
     Row::new(
         (P::Browsing, G::Clicking, 10),
         "single-click",
@@ -932,6 +971,14 @@ pub(super) static ROWS: &[Row] = &[
     )
     .words(&["expand", "tree"])
     .holds(on_off!(details_tree)),
+    Row::new(
+        (P::Browsing, G::Details, 60),
+        "smooth-scroll",
+        "settings.smooth_scroll",
+        sorting::smooth_scroll,
+    )
+    .words(&["mouse", "wheel", "glide"])
+    .holds(on_off!(smooth_scroll)),
     // Tabs and windows.
     Row::new(
         (P::TabsWindows, G::Tabs, 10),

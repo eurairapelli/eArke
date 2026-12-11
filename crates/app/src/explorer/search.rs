@@ -161,6 +161,7 @@ impl Explorer {
             return;
         }
         let results = self.without_gone(results);
+        let results = self.without_untagged(results, cx);
         let results = self.arrange_results(results);
         self.show_search_results(results);
         cx.notify();
@@ -227,6 +228,43 @@ impl Explorer {
             .gone
             .iter()
             .any(|g| arke_core::path::is_within(&path, g))
+    }
+
+    /// `results` without hits that lack every `tag:` term of the query.
+    pub(crate) fn without_untagged(
+        &self,
+        mut results: SearchResults,
+        cx: &gpui::App,
+    ) -> SearchResults {
+        let (_, tags) = crate::tags::split_tags(&self.query);
+        if tags.is_empty() {
+            return results;
+        }
+        let Some(store) = crate::tags::TagStore::get(cx) else {
+            return results;
+        };
+        let matching = store.matching_paths(&tags);
+        let root = results.root.clone();
+        let keep = |hit: &arke_core::SearchHit| {
+            matching.contains(&arke_core::path::key(&root.join(&*hit.rel)))
+        };
+        if results.hits.iter().all(|hit| keep(hit)) {
+            return results;
+        }
+        let split = results.hits.len().saturating_sub(results.similar);
+        results.similar = results.hits[split..].iter().filter(|hit| keep(hit)).count();
+        let kept: Vec<_> = results
+            .hits
+            .iter()
+            .filter(|hit| keep(hit))
+            .cloned()
+            .collect();
+        let dropped = results.hits.len() - kept.len();
+        results.matched = results
+            .matched
+            .saturating_sub(u32::try_from(dropped).unwrap_or(u32::MAX));
+        results.hits = Arc::new(kept);
+        results
     }
 
     /// `results` without hits that were deleted or moved away (see `Search::gone`).

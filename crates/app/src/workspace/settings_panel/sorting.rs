@@ -278,6 +278,18 @@ pub(super) fn group_rows(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyEle
     )
 }
 
+/// The mouse wheel glides the list (#1070); off by default.
+pub(super) fn smooth_scroll(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::ViewList,
+        t!("settings.smooth_scroll"),
+        Some(t!("settings.smooth_scroll_desc")),
+        switch("smooth-scroll", p.s.smooth_scroll, |st| {
+            st.smooth_scroll = !st.smooth_scroll;
+        }),
+    )
+}
+
 pub(super) fn details_tree(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
     card(
         Icon::Subfolders,

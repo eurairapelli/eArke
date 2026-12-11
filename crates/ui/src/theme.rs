@@ -5,14 +5,16 @@
 //! - **Semantic** (the functions below): the only layer components may use. Text, lines and washes are
 //!   ink at some opacity, with opacities tuned per theme for contrast targets (noted on [`LIGHT`] / [`DARK`]).
 //!
-//! Lengths always come from the scales (`S_*` spacing, `H_*` heights, `FS_*` font sizes, `R_*` radii).
-//! Literal colors or ad hoc radii outside `theme.rs` are rejected by `tests::ui_code_uses_theme_tokens`.
+//! Lengths always come from the scales (`S_*` spacing, `H_*` heights, `FS_*` font sizes, `R_*`
+//! radii). Font sizes follow both the interface scale and a separate text scale; the rest follows
+//! the interface scale only. Literal colors or ad hoc radii outside `theme.rs` are rejected by
+//! `tests::ui_code_uses_theme_tokens`.
 //!
 //! The accent (signal color) is configurable ([`set_accent`]). Any color keeps its hue and chroma and only
 //! lightness is adjusted so it stays legible in both light and dark themes ([`accent_for`]).
 
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
 
 use arke_core::filetype::FileKind;
 use gpui::{BoxShadow, FontWeight, Hsla, Pixels, Rgba, point, px};
@@ -115,13 +117,19 @@ pub const FW_STRONG: FontWeight = FontWeight::SEMIBOLD;
 /// monospace font where it is missing.
 pub const MONO_FONT: &str = "Cascadia Mono";
 
-// --- Interface scale ---
+// --- Interface and text scales ---
 
 /// Interface scale in percent (80..=150), applied on top of the Windows DPI scale.
 static SCALE_PCT: AtomicU32 = AtomicU32::new(100);
 
+/// Text scale in percent (90..=150), applied to fonts on top of the interface scale.
+static TEXT_SCALE_PCT: AtomicU32 = AtomicU32::new(100);
+
 /// The interface scales Settings offers, in percent.
 pub const SCALES: [u32; 6] = [80, 90, 100, 110, 125, 150];
+
+/// The text scales Settings offers, in percent.
+pub const TEXT_SCALES: [u32; 5] = [90, 100, 110, 125, 150];
 
 /// Sets the interface scale (percent). Returns whether it changed; every window repaints.
 pub fn set_scale(pct: u32) -> bool {
@@ -133,14 +141,34 @@ pub fn set_scale(pct: u32) -> bool {
     true
 }
 
+/// Sets the text scale (percent). Returns whether it changed; every window repaints.
+pub fn set_text_scale(pct: u32) -> bool {
+    let pct = pct.clamp(TEXT_SCALES[0], TEXT_SCALES[TEXT_SCALES.len() - 1]);
+    if TEXT_SCALE_PCT.swap(pct, Ordering::Relaxed) == pct {
+        return false;
+    }
+    LOOK.fetch_add(1, Ordering::Relaxed);
+    true
+}
+
 /// The interface scale, in percent.
 pub fn scale_pct() -> u32 {
     SCALE_PCT.load(Ordering::Relaxed)
 }
 
+/// The text scale, in percent.
+pub fn text_scale_pct() -> u32 {
+    TEXT_SCALE_PCT.load(Ordering::Relaxed)
+}
+
 /// A size in logical pixels at 100%, multiplied by the interface scale.
 pub fn scaled_px(base: f32) -> Pixels {
     px(base * scale_pct() as f32 / 100.)
+}
+
+/// A font size in logical pixels at 100%, multiplied by the interface and text scales.
+pub fn text_px(base: f32) -> Pixels {
+    px(base * scale_pct() as f32 / 100. * text_scale_pct() as f32 / 100.)
 }
 
 macro_rules! scaled {
@@ -153,22 +181,32 @@ macro_rules! scaled {
     };
 }
 
+macro_rules! text_scaled {
+    ($name:ident, $base:expr) => {
+        #[doc = concat!(stringify!($base), " px at 100%, at the current interface and text scales.")]
+        #[inline]
+        pub fn $name() -> Pixels {
+            text_px($base)
+        }
+    };
+}
+
 // Tiny marks beside other text only (a menu button's access key, counts and sort numbers);
 // everything else reads at 12 px or more, key labels too (`components::Keycap`).
-scaled!(fs_11, 11.);
+text_scaled!(fs_11, 11.);
 // Secondary text: dates, types, sizes, captions, hints; a panel's labels.
-scaled!(fs_12, 12.);
+text_scaled!(fs_12, 12.);
 // Dense body: card headings, Properties' labels, the corner cards' text.
-scaled!(fs_13, 13.);
+text_scaled!(fs_13, 13.);
 // Body: list names, menu items, sidebar items, a nav group's heading, settings rows, dialog text
 // (WinUI's body size).
-scaled!(fs_14, 14.);
+text_scaled!(fs_14, 14.);
 // A dialog's title and a page's section headings, semibold.
-scaled!(fs_15, 15.);
+text_scaled!(fs_15, 15.);
 // A window's or a hero's title (Properties, About), semibold.
-scaled!(fs_20, 20.);
+text_scaled!(fs_20, 20.);
 // Page titles (Home, Settings), semibold.
-scaled!(fs_24, 24.);
+text_scaled!(fs_24, 24.);
 
 // --- Spacing and heights (multiples of 4) ---
 
@@ -306,12 +344,19 @@ fn by_room(compact: f32, standard: f32, comfortable: f32) -> Pixels {
 /// split tab and before its shared preview. About what Edge leaves around its page; the same
 /// when maximized or snapped, as in Edge.
 pub fn paper_gap() -> Pixels {
+    // Explorer's content fills the window, up to the sidebar and the toolbar.
+    if windows_style() {
+        return px(0.);
+    }
     by_room(2., 4., 8.)
 }
 
 /// The paper's corner radius. It shrinks with [`paper_gap`] so the paper's corner keeps close to
 /// the window's own (8 px) corner; a large radius in a thin gap looks loose.
 pub fn r_paper() -> Pixels {
+    if windows_style() {
+        return px(0.);
+    }
     by_room(6., 8., 12.)
 }
 
@@ -419,6 +464,7 @@ scaled!(col_extension, 72.);
 scaled!(col_attributes, 64.);
 scaled!(col_link_target, 240.);
 scaled!(col_dimensions, 110.);
+scaled!(col_tags, 140.);
 scaled!(col_location, 260.);
 /// One icon size of the grid: cell size, the area a thumbnail fills, and the kind icon drawn when
 /// there is no thumbnail.
@@ -751,6 +797,48 @@ pub(crate) const GRAY: Palette = Palette {
     ..DARK
 };
 
+/// Windows 11 File Explorer's dark colors: #202020 around the content, #272727 in it, white text,
+/// thin #3a3a3a lines and the light blue accent links use in the dark theme.
+pub(crate) const WINDOWS_DARK: Palette = Palette {
+    ground: hex(0x202020),
+    surface: hex(0x272727),
+    overlay: hex(0x2c2c2c),
+    ink: hex(0xffffff),
+    signal: hex(0x4cc2ff),
+    on_signal: hex(0x000000),
+    a_muted: 0.82,
+    a_subtle: 0.64,
+    a_disabled: 0.40,
+    a_line: 0.12,
+    a_line_strong: 0.20,
+    a_wash: 0.06,
+    a_wash_strong: 0.10,
+    a_signal_wash: 0.12,
+    a_fill_disabled: 0.10,
+    ..DARK
+};
+
+/// Windows 11 File Explorer's light colors: #f3f3f3 around the content, white in it, #1a1a1a
+/// text, thin #e5e5e5 lines and the classic Windows blue.
+pub(crate) const WINDOWS_LIGHT: Palette = Palette {
+    ground: hex(0xf3f3f3),
+    surface: hex(0xffffff),
+    overlay: hex(0xffffff),
+    ink: hex(0x1a1a1a),
+    signal: hex(0x0067c0),
+    on_signal: hex(0xffffff),
+    a_muted: 0.80,
+    a_subtle: 0.62,
+    a_disabled: 0.36,
+    a_line: 0.09,
+    a_line_strong: 0.20,
+    a_wash: 0.04,
+    a_wash_strong: 0.08,
+    a_signal_wash: 0.10,
+    a_fill_disabled: 0.10,
+    ..LIGHT
+};
+
 /// What differs between the two dark shades besides the palette.
 struct DarkShade {
     /// Base of the translucent paper under Mica.
@@ -772,10 +860,18 @@ const GRAY_SHADE: DarkShade = DarkShade {
     frame_over_mica: 0.35,
     selection: 0.13,
 };
+const WINDOWS_SHADE: DarkShade = DarkShade {
+    mica_paper: 0x0027_2727,
+    // Explorer's title bar is the dark frame tinted by Mica, not the content color.
+    frame_over_mica: 0.55,
+    selection: 0.09,
+};
 
 static IS_DARK: AtomicBool = AtomicBool::new(false);
 /// The dark theme uses the gray shade ([`GRAY`]) instead of the near-black one ([`DARK`]).
 static DARK_GRAY: AtomicBool = AtomicBool::new(false);
+/// The Windows Explorer theme: its palettes, and the flat content area.
+static WINDOWS_STYLE: AtomicBool = AtomicBool::new(false);
 static MICA: AtomicBool = AtomicBool::new(false);
 /// The backdrop is Acrylic rather than Mica (only counts while [`MICA`] is on).
 static ACRYLIC: AtomicBool = AtomicBool::new(false);
@@ -831,6 +927,12 @@ pub const ACCENT_PRESETS: [(&str, u32); 9] = [
 /// Color of one hue strip cell (`hue` is the OKLCH angle).
 pub fn accent_from_hue(hue: f32) -> u32 {
     pack(in_gamut(0.62, 0.16, hue))
+}
+
+/// Color of one background tint hue strip cell: dark and muted, so the frame it makes is darker
+/// than the plain one, as the strip promises.
+pub fn tint_from_hue(hue: f32) -> u32 {
+    pack(in_gamut(0.12, 0.05, hue))
 }
 
 /// Sets the accent (`None` restores Arke orange). Returns whether it changed; windows must repaint if so.
@@ -1062,15 +1164,29 @@ const FRAME_OVER_MICA_LIGHT: f32 = 0.35;
 /// color.
 const TINTED_FRAME_OVER_MICA: f32 = 0.78;
 
-/// Tints the frame with the hue of `color` (`None` is neutral gray). Returns whether it changed.
+/// Tints the frame with the hue of `color` (`None` is neutral gray), at the theme's own
+/// lightness. Returns whether it changed.
 pub fn set_tint(color: Option<u32>) -> bool {
+    set_tint_custom(color, false)
+}
+
+/// [`set_tint`] for a color of the user's own: its lightness is kept too, within what text
+/// contrast allows, so a dark color gives a darker window and a light one a lighter window.
+pub fn set_tint_custom(color: Option<u32>, custom: bool) -> bool {
+    let tint_of = |color: Rgba, base: Rgba, max_chroma: f32| {
+        if custom {
+            tint_like_custom(color, base, max_chroma)
+        } else {
+            tint_like(color, base, max_chroma)
+        }
+    };
     let values = match color {
         None => [NO_ACCENT; 2],
         Some(rgb) => {
             let color = hex(rgb & 0x00ff_ffff);
             [
-                pack(tint_for(color, &LIGHT)),
-                pack(tint_for(color, dark_palette())),
+                pack(tint_of(color, LIGHT.ground, TINT_CHROMA)),
+                pack(tint_of(color, dark_palette().ground, TINT_CHROMA)),
             ]
         }
     };
@@ -1078,7 +1194,7 @@ pub fn set_tint(color: Option<u32>) -> bool {
         None => [NO_ACCENT; 4],
         Some(rgb) => {
             let color = hex(rgb & 0x00ff_ffff);
-            let like = |base: Rgba| pack(tint_like(color, base, PAPER_TINT_CHROMA));
+            let like = |base: Rgba| pack(tint_of(color, base, PAPER_TINT_CHROMA));
             [
                 like(LIGHT.surface),
                 like(dark_palette().surface),
@@ -1117,6 +1233,11 @@ pub fn tint_preview(color: Option<u32>) -> Rgba {
     color.map_or(palette.ground, |rgb| {
         tint_for(hex(rgb & 0x00ff_ffff), palette)
     })
+}
+
+/// [`tint_preview`] for a color of the user's own, whose lightness is kept within the safe range.
+pub fn tint_preview_custom(color: u32) -> Rgba {
+    tint_like_custom(hex(color & 0x00ff_ffff), p().ground, TINT_CHROMA)
 }
 
 /// A mini window drawn in the light or dark theme whatever the current one is, for the Theme
@@ -1160,6 +1281,21 @@ pub fn mode_preview(dark: bool, gray: bool) -> ModePreview {
     }
 }
 
+/// Colors for the Windows Explorer theme's tile: its own light or dark palette, with the stored
+/// accent (Windows' own, usually).
+pub fn windows_preview(dark: bool) -> ModePreview {
+    let palette = if dark { &WINDOWS_DARK } else { &WINDOWS_LIGHT };
+    let slot = usize::from(dark);
+    let stored = |value: u32| (value != NO_ACCENT).then(|| hex(value));
+    ModePreview {
+        frame: palette.ground,
+        paper: palette.surface,
+        ink: alpha(palette.ink, palette.a_muted),
+        ink_faint: alpha(palette.ink, palette.a_disabled),
+        accent: stored(ACCENT[slot * 2].load(Ordering::Relaxed)).unwrap_or(palette.signal),
+    }
+}
+
 /// Frame color: same lightness as the original ground (text contrast unchanged), with the hue and a little chroma of `color`.
 fn tint_for(color: Rgba, palette: &Palette) -> Rgba {
     tint_like(color, palette.ground, TINT_CHROMA)
@@ -1176,6 +1312,19 @@ fn tint_like(color: Rgba, base: Rgba, max_chroma: f32) -> Rgba {
     let (_, chroma, hue) = to_oklch(color);
     let (lightness, _, _) = to_oklch(base);
     in_gamut(lightness, chroma.min(max_chroma), hue)
+}
+
+/// The user's own tint: its own lightness too, kept where text on the frame and paper stays
+/// readable (darker on a dark theme, lighter on a light one).
+fn tint_like_custom(color: Rgba, base: Rgba, max_chroma: f32) -> Rgba {
+    let (lightness, chroma, hue) = to_oklch(color);
+    let (base_l, _, _) = to_oklch(base);
+    let lightness = if base_l < 0.5 {
+        lightness.min(base_l + 0.03)
+    } else {
+        lightness.max(base_l - 0.05)
+    };
+    in_gamut(lightness.clamp(0., 1.), chroma.min(max_chroma), hue)
 }
 
 /// Tinted paper (`which`: 0 is surface, 2 the Mica paper base), or `None` if untinted.
@@ -1237,8 +1386,25 @@ pub fn set_dark_gray(gray: bool) -> bool {
     changed
 }
 
+/// Switches to the Windows Explorer look (or back): its palettes and the flat content area. Set
+/// before the accent and tint, which are worked out against the palette.
+pub fn set_windows_style(on: bool) -> bool {
+    let changed = WINDOWS_STYLE.swap(on, Ordering::Relaxed) != on;
+    if changed {
+        LOOK.fetch_add(1, Ordering::Relaxed);
+    }
+    changed
+}
+
+/// Whether the Windows Explorer look is on [`set_windows_style`].
+pub fn windows_style() -> bool {
+    WINDOWS_STYLE.load(Ordering::Relaxed)
+}
+
 fn dark_palette() -> &'static Palette {
-    if DARK_GRAY.load(Ordering::Relaxed) {
+    if windows_style() {
+        &WINDOWS_DARK
+    } else if DARK_GRAY.load(Ordering::Relaxed) {
         &GRAY
     } else {
         &DARK
@@ -1246,7 +1412,9 @@ fn dark_palette() -> &'static Palette {
 }
 
 fn dark_shade() -> &'static DarkShade {
-    if DARK_GRAY.load(Ordering::Relaxed) {
+    if windows_style() {
+        &WINDOWS_SHADE
+    } else if DARK_GRAY.load(Ordering::Relaxed) {
         &GRAY_SHADE
     } else {
         &BLACK_SHADE
@@ -1254,7 +1422,13 @@ fn dark_shade() -> &'static DarkShade {
 }
 
 fn p() -> &'static Palette {
-    if is_dark() { dark_palette() } else { &LIGHT }
+    if is_dark() {
+        dark_palette()
+    } else if windows_style() {
+        &WINDOWS_LIGHT
+    } else {
+        &LIGHT
+    }
 }
 
 const fn alpha(c: Rgba, a: f32) -> Rgba {
@@ -1917,24 +2091,80 @@ pub fn elev_thumb() -> Vec<BoxShadow> {
 
 // --- File icons ---
 
-/// Two-tone folder colors (same in both themes).
+/// Which file and folder icon set the list draws. The UI chrome keeps Arke's line icons.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FileIconStyle {
+    /// Arke's own warm folder with a paper sheet inside.
+    #[default]
+    Arke,
+    /// Windows 10: a flat golden folder.
+    Windows10,
+    /// Windows 11: a lighter, flatter folder.
+    Windows11,
+    /// Linux (Adwaita): a blue-gray folder.
+    Linux,
+}
+
+static FILE_ICON_STYLE: AtomicU8 = AtomicU8::new(0);
+
+/// The file icon set in use.
+pub fn file_icon_style() -> FileIconStyle {
+    match FILE_ICON_STYLE.load(Ordering::Relaxed) {
+        1 => FileIconStyle::Windows10,
+        2 => FileIconStyle::Windows11,
+        3 => FileIconStyle::Linux,
+        _ => FileIconStyle::Arke,
+    }
+}
+
+/// Switches the file icon set. Returns whether it changed; the caller repaints.
+pub fn set_file_icon_style(style: FileIconStyle) -> bool {
+    let value = match style {
+        FileIconStyle::Arke => 0,
+        FileIconStyle::Windows10 => 1,
+        FileIconStyle::Windows11 => 2,
+        FileIconStyle::Linux => 3,
+    };
+    if FILE_ICON_STYLE.swap(value, Ordering::Relaxed) == value {
+        return false;
+    }
+    LOOK.fetch_add(1, Ordering::Relaxed);
+    true
+}
+
+/// Two-tone folder colors (same in both themes) for the current icon set.
 pub fn folder_colors() -> (Rgba, Rgba) {
-    static C: OnceLock<(Rgba, Rgba)> = OnceLock::new();
-    *C.get_or_init(|| (oklch(0.74, 0.14, 75.), oklch(0.85, 0.14, 87.)))
+    folder_colors_in(file_icon_style())
+}
+
+/// [`folder_colors`] for a given icon set.
+pub fn folder_colors_in(style: FileIconStyle) -> (Rgba, Rgba) {
+    match style {
+        FileIconStyle::Arke => (oklch(0.74, 0.14, 75.), oklch(0.85, 0.14, 87.)),
+        FileIconStyle::Windows10 => (oklch(0.70, 0.16, 72.), oklch(0.84, 0.15, 84.)),
+        FileIconStyle::Windows11 => (oklch(0.77, 0.15, 78.), oklch(0.89, 0.13, 88.)),
+        FileIconStyle::Linux => (oklch(0.55, 0.10, 245.), oklch(0.70, 0.09, 245.)),
+    }
 }
 
 /// Large folder art (grid, preview), same in both themes: the back panel a little deeper than the
 /// small icon's so the front flap stands off it, the paper peeking out between them, and the lit
 /// top edge of the front flap.
 pub fn folder_depth_colors() -> (Rgba, Rgba, Rgba) {
-    static C: OnceLock<(Rgba, Rgba, Rgba)> = OnceLock::new();
-    *C.get_or_init(|| {
-        (
-            oklch(0.72, 0.14, 72.),
-            page_colors().0,
-            oklch(0.92, 0.09, 92.),
-        )
-    })
+    folder_depth_colors_in(file_icon_style())
+}
+
+/// [`folder_depth_colors`] for a given icon set.
+pub fn folder_depth_colors_in(style: FileIconStyle) -> (Rgba, Rgba, Rgba) {
+    let (back, front) = folder_colors_in(style);
+    let (paper, lip) = match style {
+        FileIconStyle::Arke => (page_colors_in(style).0, oklch(0.92, 0.09, 92.)),
+        FileIconStyle::Windows10 | FileIconStyle::Windows11 | FileIconStyle::Linux => {
+            (page_colors_in(style).0, front)
+        }
+    };
+    (back, paper, lip)
 }
 
 /// Line and soft fill of a colored place icon (known folders, OneDrive, drives) in the sidebar
@@ -1982,14 +2212,29 @@ const fn place_hue(icon: Icon) -> Option<(f32, f32)> {
     })
 }
 
-/// Page fill and outline (same in both themes: white paper).
-pub const fn page_colors() -> (Rgba, Rgba) {
-    (hex(0xfdfdfd), hex(0xa3a8b0))
+/// Page fill and outline (same in both themes: white paper) for the current icon set.
+pub fn page_colors() -> (Rgba, Rgba) {
+    page_colors_in(file_icon_style())
+}
+
+/// [`page_colors`] for a given icon set.
+pub const fn page_colors_in(style: FileIconStyle) -> (Rgba, Rgba) {
+    match style {
+        FileIconStyle::Arke => (hex(0xfdfdfd), hex(0xa3a8b0)),
+        FileIconStyle::Windows10 => (hex(0xf7f7f7), hex(0x9da1a7)),
+        FileIconStyle::Windows11 => (hex(0xfcfcfc), hex(0xa9adb3)),
+        FileIconStyle::Linux => (hex(0xf6f5f1), hex(0xa7a59f)),
+    }
 }
 
 /// Paper for small icons (16 px in the list). The glyph is too small to read, so the page is tinted with the type color instead.
 pub fn small_page_colors(glyph: Rgba) -> (Rgba, Rgba) {
-    let (fill, line) = page_colors();
+    small_page_colors_in(file_icon_style(), glyph)
+}
+
+/// [`small_page_colors`] for a given icon set.
+pub fn small_page_colors_in(style: FileIconStyle, glyph: Rgba) -> (Rgba, Rgba) {
+    let (fill, line) = page_colors_in(style);
     (mix(fill, glyph, 0.22), mix(line, glyph, 0.45))
 }
 
@@ -2591,6 +2836,50 @@ mod tests {
     /// Floating layers take the background tint in the dark theme, like the sidebar (#798): the
     /// tint's hue at the overlay's own lightness, so text on menus reads as before. Without a
     /// tint, and in the light theme, the overlay is unchanged.
+    /// The Explorer theme's colors, its flat content area, and its preview.
+    #[test]
+    fn the_windows_style_is_flat_and_like_explorer() {
+        let (dark, windows, mica) = (is_dark(), windows_style(), mica());
+        set_mica(false);
+        set_windows_style(true);
+        set_dark(true);
+        assert_eq!(pack(frame()), 0x0020_2020);
+        assert_eq!(pack(surface()), 0x0027_2727);
+        assert_eq!(paper_gap(), px(0.));
+        assert_eq!(r_paper(), px(0.));
+        set_dark(false);
+        assert_eq!(pack(frame()), 0x00f3_f3f3);
+        assert_eq!(pack(surface()), 0x00ff_ffff);
+        let preview = windows_preview(true);
+        assert_eq!(pack(preview.frame), 0x0020_2020);
+        assert_eq!(pack(preview.paper), 0x0027_2727);
+        set_mica(mica);
+        set_dark(dark);
+        set_windows_style(windows);
+    }
+
+    /// A color of the user's own keeps its lightness: a dark one makes the window darker, a light
+    /// one cannot make it unreadable.
+    #[test]
+    fn a_custom_tint_keeps_its_darkness() {
+        set_dark(true);
+        set_dark_gray(false);
+        set_tint(None);
+        let plain = to_oklch(frame()).0;
+        set_tint_custom(Some(0x000000), true);
+        let dark = to_oklch(frame()).0;
+        assert!(dark < plain - 0.05, "{dark} vs {plain}");
+        set_tint_custom(Some(0xffffff), true);
+        let light = to_oklch(frame()).0;
+        assert!(light <= plain + 0.05, "{light} vs {plain}");
+        set_tint_custom(Some(0x101a2a), true);
+        let (l, _, h) = to_oklch(frame());
+        assert!(l <= plain + 0.035, "{l} vs {plain}");
+        assert!((h - to_oklch(hex(0x101a2a)).2).abs() < 10.);
+        set_tint(None);
+        set_dark(false);
+    }
+
     #[test]
     fn dark_overlays_follow_the_background_tint() {
         set_dark(true);

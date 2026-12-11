@@ -130,6 +130,29 @@ impl Portable for SystemPortable {
     ) -> RemoteResult<u64> {
         NoDevices.read(device, path, out, max, sink)
     }
+
+    fn mkdir(&self, device: &str, path: &str) -> RemoteResult<()> {
+        NoDevices.mkdir(device, path)
+    }
+
+    fn create_file(
+        &self,
+        device: &str,
+        path: &str,
+        data: &mut dyn io::Read,
+        len: u64,
+        sink: &dyn arke_remote::TransferSink,
+    ) -> RemoteResult<()> {
+        NoDevices.create_file(device, path, data, len, sink)
+    }
+
+    fn delete(&self, device: &str, path: &str) -> RemoteResult<()> {
+        NoDevices.delete(device, path)
+    }
+
+    fn rename(&self, device: &str, from: &str, to: &str) -> RemoteResult<()> {
+        NoDevices.rename(device, from, to)
+    }
 }
 
 // ─── Locale
@@ -227,6 +250,32 @@ pub(crate) fn restore_window(_window: WindowRef) {}
 pub(crate) fn serve_window_requests(
     _handler: impl Fn(isize, &[u8]) -> Option<Vec<u8>> + Send + Sync + 'static,
 ) {
+}
+
+/// Sends an integration API event to a client window: no windows here.
+pub(crate) fn send_window_message(_hwnd: isize, _bytes: &[u8]) -> bool {
+    false
+}
+
+/// The user's Pictures folder: the home folder's Pictures here.
+pub(crate) fn pictures_folder() -> Option<PathBuf> {
+    std::env::var_os("HOME").map(|home| PathBuf::from(home).join("Pictures"))
+}
+
+/// A file's identity for hardlink detection: none here (no stable file index to ask for).
+pub(crate) const fn file_identity(_: &Path) -> Option<(u32, u64)> {
+    None
+}
+
+/// `time`'s civil date: UTC here, as there is no local time zone to ask.
+pub(crate) fn local_date(time: SystemTime) -> Option<(i32, u32, u32)> {
+    let secs = i64::try_from(time.duration_since(UNIX_EPOCH).ok()?.as_secs()).ok()?;
+    let (year, month, day) = arke_core::time::civil_from_days(secs / 86_400);
+    Some((
+        i32::try_from(year).ok()?,
+        u32::try_from(month).ok()?,
+        u32::try_from(day).ok()?,
+    ))
 }
 
 /// Labels `window` as Arke's on the taskbar: no taskbar identity here.

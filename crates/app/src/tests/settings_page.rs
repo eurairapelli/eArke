@@ -59,6 +59,90 @@ fn accent_hex_field_applies_complete_codes(cx: &mut TestAppContext) {
     assert_eq!(input.update(cx, |i, _| i.text().to_string()), "#C2410C");
 }
 
+/// The Explorer theme tile selects the flat Windows look and hides the dark-shade choice, which
+/// belongs to Arke's own dark theme.
+#[gpui::test]
+fn the_explorer_theme_tile_selects_the_windows_look(cx: &mut TestAppContext) {
+    use crate::settings::ThemeMode;
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\o", vec![file("a.txt", 1)]);
+    let (ws, cx) = setup_workspace_with(cx, fs, Arc::new(FakeShell::default()), r"C:\o");
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "load", loaded(r"C:\o"));
+    cx.dispatch_action(crate::workspace::OpenSettings);
+    cx.run_until_parked();
+    settings_category(cx, &t!("settings.appearance"));
+    assert!(cx.debug_bounds("dark-style").is_some());
+
+    press_as(cx, "RadioButton", &t!("settings.theme_windows"));
+    cx.run_until_parked();
+    assert_eq!(settings(cx).theme, ThemeMode::Windows);
+    assert!(crate::theme::windows_style());
+    assert_eq!(crate::theme::paper_gap(), gpui::px(0.));
+    assert!(
+        cx.debug_bounds("dark-style").is_none(),
+        "the Explorer theme has its own light and dark palettes"
+    );
+
+    // Back to Arke's dark theme for the rest of the process (the look is global).
+    press_as(cx, "RadioButton", &t!("settings.theme_dark"));
+    cx.run_until_parked();
+    assert_eq!(settings(cx).theme, ThemeMode::Dark);
+    assert!(!crate::theme::windows_style());
+}
+
+/// Tint hex field: shows the custom color, applies only complete codes, and follows changes made
+/// elsewhere (the hue strip, another swatch).
+#[gpui::test]
+fn tint_hex_field_applies_complete_codes(cx: &mut TestAppContext) {
+    use crate::settings::{SettingsStore, Tint};
+    use gpui::Focusable;
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\o", vec![file("a.txt", 1)]);
+    let (ws, cx) = setup_workspace_with(cx, fs, Arc::new(FakeShell::default()), r"C:\o");
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "load", loaded(r"C:\o"));
+    let set = |cx: &mut VisualTestContext, tint: Tint| {
+        cx.update(|_, cx| {
+            SettingsStore::global(cx).update(cx, |s, cx| s.update(|st| st.tint = tint, cx));
+        });
+        cx.run_until_parked();
+    };
+    let chosen = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| SettingsStore::global(cx).read(cx).settings.tint)
+    };
+
+    set(cx, Tint::Color(0x10_10_14));
+    cx.dispatch_action(crate::workspace::OpenSettings);
+    cx.run_until_parked();
+    settings_category(cx, &t!("settings.appearance"));
+    // A color of the user's own opens the strip and code from the start.
+    assert!(cx.debug_bounds("tint-code").is_some());
+    let input = read_settings(&ws, cx, |p, _| p.tint_input_for_test())
+        .expect("settings page should have a tint field");
+    assert_eq!(input.update(cx, |i, _| i.text().to_string()), "#101014");
+    cx.update(|window, cx| {
+        let handle = input.focus_handle(cx);
+        window.focus(&handle, cx);
+    });
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("#10101");
+    cx.run_until_parked();
+    assert_eq!(
+        chosen(cx),
+        Tint::Color(0x10_10_14),
+        "incomplete hex code should not apply"
+    );
+    cx.simulate_input("2");
+    cx.run_until_parked();
+    assert_eq!(chosen(cx), Tint::Color(0x10_10_12));
+
+    // Changed elsewhere (a preset swatch) while not typing: the field shows a starting point.
+    cx.simulate_keystrokes("enter");
+    set(cx, Tint::None);
+    assert_eq!(input.update(cx, |i, _| i.text().to_string()), "#202024");
+}
+
 /// "Show in folder" of other programs only reaches Arke through the folder handler setting, so its
 /// description says so in every language (#215).
 #[test]
@@ -633,6 +717,34 @@ fn browse_buttons_apply_the_chosen_file(cx: &mut TestAppContext) {
     );
     let request = shell.pick_requests.lock().last().cloned().unwrap();
     assert_eq!(request.patterns, "*.exe");
+}
+
+/// Settings › Appearance › Text size: the dropdown changes the text scale only, leaving rows and
+/// controls at the interface's own scale.
+#[gpui::test]
+fn the_text_size_dropdown_changes_only_the_text_scale(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\o", vec![file("a.txt", 1)]);
+    let (_ws, cx) = setup_workspace(cx, fs, r"C:\o");
+    // Tall enough that the whole Appearance page is in view.
+    cx.simulate_resize(gpui::size(gpui::px(1200.), gpui::px(4000.)));
+    cx.dispatch_action(crate::workspace::OpenSettings);
+    cx.run_until_parked();
+    settings_category(cx, &t!("settings.appearance"));
+    cx.run_until_parked();
+    let row_before = crate::theme::h_row();
+    let button = cx
+        .debug_bounds("text-scale")
+        .expect("the text size dropdown is drawn on the Appearance page");
+    cx.simulate_click(button.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    cx.simulate_keystrokes("down enter");
+    cx.run_until_parked();
+    assert_eq!(settings(cx).text_scale, 110);
+    assert_eq!(crate::theme::text_scale_pct(), 110);
+    assert_eq!(crate::theme::h_row(), row_before, "rows keep their size");
+    // Leave the process-wide scale at its default for the tests running beside this one.
+    crate::theme::set_text_scale(100);
 }
 
 /// Settings › About › Remove Arke: the confirmation opens over the page, "Keep my settings"

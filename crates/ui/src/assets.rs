@@ -71,6 +71,7 @@ icons![
     CloudSyncing => "cloud-syncing",
     CloudError => "cloud-error",
     Shelf => "shelf",
+    Tag => "tag",
     // Symlink/junction badge over an item's icon (fill, frame, arrow)
     LinkBadgeFill => "link-badge-fill",
     LinkBadgeFrame => "link-badge-frame",
@@ -88,6 +89,10 @@ icons![
     // File icon layers
     FolderBack => "folder-back",
     FolderFront => "folder-front",
+    FolderWinBack => "folder-win-back",
+    FolderWinFront => "folder-win-front",
+    FolderLinuxBack => "folder-linux-back",
+    FolderLinuxFront => "folder-linux-front",
     PageFill => "page-fill",
     PageLine => "page-line",
     // Type glyphs on the file page

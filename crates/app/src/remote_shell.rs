@@ -93,6 +93,16 @@ fn local_size(path: &Path) -> u64 {
     }
 }
 
+/// Refuses a copy into a phone storage without room for `needed` bytes.
+fn ensure_room(remotes: &Remotes, folder: &RemoteUrl, needed: u64) -> Result<(), RemoteError> {
+    if let Some(free) = remotes.free_space(folder)?
+        && needed > free
+    {
+        return Err(RemoteError::NoSpace);
+    }
+    Ok(())
+}
+
 /// Copies a local file or folder to `url` (which must not exist yet). Whether nothing was left
 /// out: folder links aren't followed, so what they are in must not be deleted after a move.
 fn upload_tree(
@@ -1056,6 +1066,7 @@ impl RemoteShell {
             match (remote(&item.source), to_server, entry) {
                 (None, Some(folder), _) => {
                     let url = folder.join(&name);
+                    ensure_room(remotes, &folder, local_size(&item.source))?;
                     let whole = put_remote(remotes, &url, replacing && found.is_some(), |to| {
                         upload_tree(remotes, &item.source, to, &sink)
                     })?;
@@ -1068,6 +1079,7 @@ impl RemoteShell {
                 (Some(from), Some(folder), Some(entry)) => {
                     let url = folder.join(&name);
                     let replace = replacing && found.is_some();
+                    ensure_room(remotes, &folder, entry.size)?;
                     if is_move && from.same_origin(&folder) {
                         if replace {
                             swap_in(remotes, &from, &url)?;

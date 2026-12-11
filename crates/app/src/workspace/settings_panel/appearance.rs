@@ -1,4 +1,4 @@
-//! Settings › Appearance: the theme (three tiles and the dark style under them), the accent's
+﻿//! Settings â€º Appearance: the theme (three tiles and the dark style under them), the accent's
 //! swatches, the window background (material and tint in one card) and the background image,
 //! then the font, the interface's size and the list's density. The page's own state is the
 //! accent and image boxes, the image's thumbnail and the installed fonts.
@@ -15,8 +15,8 @@ use gpui::{
 use rust_i18n::t;
 
 use super::rows::{
-    OptionFont, Ui, card, choice, choice_with, expander, row, row_over, set, sub_row, sub_row_with,
-    text_button,
+    OptionFont, Ui, card, choice, choice_with, expander, icon_col, row, row_over, set, sub_row,
+    sub_row_with, text_button,
 };
 use super::tiles::{
     Held, THEME_TILE, mode_tiles, pick, radio_group, swatch, swatch_ring, swatch_size,
@@ -40,6 +40,10 @@ fn held(focus: &FocusHandle, window: &Window) -> Held {
 
 /// The custom accent's hue strip and code are open (in `SettingsPanel::expanded`).
 pub(super) const CUSTOM: &str = "accent-custom";
+/// The custom background tint's hue strip and code are open.
+pub(super) const TINT_CUSTOM: &str = "tint-custom";
+/// What the custom tint field starts with when the tint isn't a color of its own yet.
+const TINT_CUSTOM_START: u32 = 0x20_20_24;
 
 /// Whether `accent` is a color of the user's own rather than one of the swatches: the hue strip
 /// and code are open from the start then.
@@ -48,6 +52,22 @@ pub(super) fn custom_accent(accent: Accent) -> bool {
         accent,
         Accent::Color(color) if !theme::ACCENT_PRESETS.iter().any(|&(_, preset)| preset == color)
     )
+}
+
+/// Whether `tint` is a color of the user's own rather than one of the preset swatches.
+pub(super) fn custom_tint(tint: Tint) -> bool {
+    matches!(
+        tint,
+        Tint::Color(color) if !theme::ACCENT_PRESETS.iter().any(|&(_, preset)| preset == color)
+    )
+}
+
+/// The tint field's text: the custom color, or a dark starting point to edit.
+pub(super) fn tint_hex(tint: Tint) -> String {
+    match tint {
+        Tint::Color(color) => Accent::hex(color),
+        _ => Accent::hex(TINT_CUSTOM_START),
+    }
 }
 
 /// Theme: Light, Dark or System as tiles; which dark theme they use is the line under them.
@@ -104,10 +124,12 @@ pub(super) fn material_shown(_: &Page<'_>) -> bool {
 /// The window background card: the material of the sidebar and the top bar, with the tint as the
 /// line under it (`registry.rs`).
 pub(super) fn material(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
-    card(
+    // Under the title, not at the card's right edge: a narrow window cuts that edge off.
+    row_over(
         Icon::Window,
         t!("settings.backdrop"),
         Some(t!("settings.backdrop_desc")),
+        None,
         choice(
             "material",
             &material_options(),
@@ -120,24 +142,125 @@ pub(super) fn material(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyEleme
 
 /// The background tint: the line under the material, or the card's own row where there is no
 /// material (Windows 10).
-pub(super) fn tint(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
-    let control = choice(
+pub(super) fn tint(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElement {
+    let open = p.panel.expanded.contains(TINT_CUSTOM);
+    let custom = custom_tint(p.s.tint);
+    let choice = choice(
         "tint",
         &tint_options(p.s.tint),
         p.s.tint,
         |st, v| st.tint = v,
         p.ui,
     );
+    let body = div()
+        .flex()
+        .flex_col()
+        .items_end()
+        .gap(theme::s_8())
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(theme::s_8())
+                .child(choice)
+                .child(custom_tint_swatch(open, custom, cx)),
+        )
+        .when(open, |d| {
+            d.child(tint_editor(&p.panel.tint_input, p.window, cx))
+        })
+        .into_any_element();
     if material_shown(p) {
-        sub_row(t!("settings.tint"), control)
+        // The control goes right after the label, not at the card's right edge: at a narrow
+        // window the edge is where the settings column is cut off, and the tint must stay
+        // reachable there.
+        div()
+            .pl(theme::s_16() + icon_col() + theme::s_16())
+            .pr(theme::s_16())
+            .pb(theme::s_12())
+            .flex()
+            .items_center()
+            .gap(theme::s_16())
+            .child(
+                div()
+                    .flex_none()
+                    .text_size(theme::fs_14())
+                    .child(t!("settings.tint")),
+            )
+            .child(body)
+            .into_any_element()
     } else {
         card(
             Icon::Window,
             t!("settings.tint"),
             Some(t!("settings.tint_desc")),
-            control,
+            body,
         )
     }
+}
+
+/// "Custom": opens and closes the tint's dark hue strip and code; ringed while the tint is a
+/// color of the user's own.
+fn custom_tint_swatch(open: bool, picked: bool, cx: &mut Context<SettingsPanel>) -> AnyElement {
+    let label = t!("settings.custom").into_owned();
+    // Dark, muted hues, as the frame shows them.
+    let hues = gpui::linear_gradient(
+        135.,
+        gpui::linear_color_stop(theme::tint_preview_custom(theme::tint_from_hue(30.)), 0.),
+        gpui::linear_color_stop(theme::tint_preview_custom(theme::tint_from_hue(270.)), 1.),
+    );
+    let dot = div()
+        .id(TINT_CUSTOM)
+        .debug_selector(|| TINT_CUSTOM.to_owned())
+        .a11y(gpui::Role::Button, label.clone())
+        .a11y_open_close(open, cx.entity().downgrade(), |this, _, cx| {
+            this.toggle_card(TINT_CUSTOM, cx);
+        })
+        .key_stop()
+        .size(swatch_size())
+        .flex_none()
+        .rounded(theme::R_FULL)
+        .border_1()
+        .border_color(theme::line_strong())
+        .bg(hues)
+        .cursor_pointer()
+        .tooltip(crate::workspace::tooltip(label))
+        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.toggle_card(TINT_CUSTOM, cx)));
+    swatch_ring(picked, dot.into_any_element()).into_any_element()
+}
+
+/// The custom tint: a strip of dark hues and the `#RRGGBB` code.
+fn tint_editor(input: &Entity<TextInput>, window: &Window, cx: &App) -> AnyElement {
+    let code = crate::components::field(input, window, cx)
+        .debug_selector(|| "tint-code".to_owned())
+        .w(crate::theme::scaled_px(96.))
+        .h(theme::h_ctl_sm())
+        .text_size(theme::fs_12());
+    div()
+        .flex()
+        .items_center()
+        .gap(theme::s_12())
+        .child(tint_hue_strip())
+        .child(code)
+        .into_any_element()
+}
+
+/// Dark hue strip: 24 cells, click to pick that hue.
+fn tint_hue_strip() -> impl IntoElement {
+    const STEPS: usize = 24;
+    div()
+        .flex()
+        .rounded(theme::R_FULL)
+        .overflow_hidden()
+        .children((0..STEPS).map(|ix| {
+            let color = theme::tint_from_hue(ix as f32 * (360. / STEPS as f32));
+            div()
+                .id(("tint-hue", ix))
+                .w(crate::theme::scaled_px(7.))
+                .h(crate::theme::scaled_px(16.))
+                .bg(theme::tint_preview_custom(color))
+                .cursor_pointer()
+                .on_click(move |_, _, cx| set(cx, |s| s.tint = Tint::Color(color)))
+        }))
 }
 
 /// The tints: none, the accent's, the file list's, and each swatch color; a color set some other
@@ -191,6 +314,22 @@ pub(super) fn background(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyEl
 
 pub(super) fn font(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
     font_card(p.s, &p.panel.fonts, p.ui)
+}
+
+/// Text size: scales fonts only while keeping interface spacing/controls.
+pub(super) fn text_scale(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::Font,
+        t!("settings.text_scale"),
+        Some(t!("settings.text_scale_desc")),
+        choice(
+            "text-scale",
+            &theme::TEXT_SCALES.map(|pct| (pct, Cow::Owned(format!("{pct}%")))),
+            p.s.text_scale,
+            |st, v: u32| st.text_scale = v,
+            p.ui,
+        ),
+    )
 }
 
 /// The interface's size; the list's density is a line under it (#230).
@@ -263,7 +402,13 @@ pub(super) fn theme_label(mode: ThemeMode) -> Cow<'static, str> {
         ThemeMode::System => t!("settings.theme_system"),
         ThemeMode::Light => t!("settings.theme_light"),
         ThemeMode::Dark => t!("settings.theme_dark"),
+        ThemeMode::Windows => t!("settings.theme_windows"),
     }
+}
+
+/// The dark style is Arke's own; the Windows theme has its own light and dark palettes.
+pub(super) fn dark_style_shown(p: &Page<'_>) -> bool {
+    p.s.theme != ThemeMode::Windows
 }
 
 /// Name of the current accent: the swatch name, or the hex value for a custom color.
@@ -931,6 +1076,28 @@ impl SettingsPanel {
         }
     }
 
+    /// Tint hex input: a full six-digit value applies as soon as it is typed or pasted. Enter and
+    /// Esc return to the page.
+    pub(super) fn on_tint_input(
+        &mut self,
+        input: &Entity<TextInput>,
+        event: &InputEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let text = input.read(cx).committed_text();
+        let complete = text.trim().trim_start_matches('#').len() == 6;
+        if (complete || *event == InputEvent::Confirm)
+            && let Some(color) = Accent::parse_hex(&text)
+        {
+            set(cx, |s| s.tint = Tint::Color(color));
+        }
+        if matches!(event, InputEvent::Confirm | InputEvent::Cancel) {
+            window.focus(&self.focus, cx);
+            self.sync_tint_input(window, cx);
+        }
+    }
+
     pub(super) fn on_image_input(
         &mut self,
         input: &Entity<TextInput>,
@@ -957,6 +1124,7 @@ impl SettingsPanel {
     pub(super) fn sync_accent_input(&mut self, window: &Window, cx: &mut Context<Self>) {
         // Settings changed: the background image may be a new one.
         self.sync_backdrop_thumb(cx);
+        self.sync_tint_input(window, cx);
         // Same for the background image path, which the clear button and image context menu can change.
         let image = self.image_input.clone();
         if !image.focus_handle(cx).is_focused(window) {
@@ -979,6 +1147,22 @@ impl SettingsPanel {
         let text = Accent::hex(accent_color(
             SettingsStore::global(cx).read(cx).settings.accent,
         ));
+        input.update(cx, |input, cx| {
+            if input.text() != text {
+                input.set_text(text, cx);
+            }
+        });
+    }
+
+    /// Keeps the tint field in sync when the tint changes elsewhere (the swatches, the hue strip).
+    /// Left alone while focused.
+    pub(super) fn sync_tint_input(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let input = self.tint_input.clone();
+        if input.focus_handle(cx).is_focused(window) {
+            return;
+        }
+        let tint = SettingsStore::global(cx).read(cx).settings.tint;
+        let text = tint_hex(tint);
         input.update(cx, |input, cx| {
             if input.text() != text {
                 input.set_text(text, cx);

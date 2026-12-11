@@ -25,13 +25,21 @@ fn setup_remote<'a>(
     fs: Arc<FakeFs>,
     start: &str,
 ) -> (Entity<Workspace>, &'a mut VisualTestContext) {
+    setup_remote_with(cx, fs, start, crate::remote_shell::test_remotes())
+}
+
+fn setup_remote_with<'a>(
+    cx: &'a mut TestAppContext,
+    fs: Arc<FakeFs>,
+    start: &str,
+    remotes: Arc<arke_remote::hub::Remotes>,
+) -> (Entity<Workspace>, &'a mut VisualTestContext) {
     arke_core::fs::mark_ui_thread();
     rust_i18n::set_locale("en");
     cx.executor().allow_parking();
     cx.update(|cx| {
         crate::commands::init(&crate::settings::SettingsStore::global(cx), cx);
     });
-    let remotes = crate::remote_shell::test_remotes();
     let services = Services {
         fs: Arc::new(arke_remote::RoutingFs::new(fs, Arc::clone(&remotes))),
         shell: Arc::new(crate::remote_shell::RemoteShell::new(
@@ -444,6 +452,25 @@ impl Portable for CountingPhone {
         self.reads.fetch_add(1, Ordering::Relaxed);
         self.devices.read(device, path, out, max, sink)
     }
+    fn mkdir(&self, device: &str, path: &str) -> arke_remote::RemoteResult<()> {
+        self.devices.mkdir(device, path)
+    }
+    fn create_file(
+        &self,
+        device: &str,
+        path: &str,
+        data: &mut dyn std::io::Read,
+        len: u64,
+        sink: &dyn arke_remote::TransferSink,
+    ) -> arke_remote::RemoteResult<()> {
+        self.devices.create_file(device, path, data, len, sink)
+    }
+    fn delete(&self, device: &str, path: &str) -> arke_remote::RemoteResult<()> {
+        self.devices.delete(device, path)
+    }
+    fn rename(&self, device: &str, from: &str, to: &str) -> arke_remote::RemoteResult<()> {
+        self.devices.rename(device, from, to)
+    }
 }
 
 /// Copying a phone's folder puts it on the clipboard (as virtual files, for other programs)
@@ -616,6 +643,206 @@ fn a_moved_folder_with_a_link_in_it_stays() {
             recycle: true,
         }]
     );
+}
+
+/// Copying to a phone's root asks which storage first, then copies into it; a phone with one
+/// storage skips the question.
+#[gpui::test]
+fn copying_to_a_phone_root_chooses_a_storage(cx: &mut TestAppContext) {
+    use arke_core::remote::RemoteUrl;
+    use arke_remote::testing_mtp::{FakeDevices, Node};
+
+    let devices = Arc::new(FakeDevices::default());
+    devices.plug(
+        "phone",
+        "Phone",
+        Node::folder([
+            ("Internal", Node::folder([])),
+            ("SD card", Node::folder([])),
+        ]),
+    );
+    let (cache, _cache) = temp_dir("phone-root");
+    let remotes =
+        crate::remote_shell::test_remotes_with(Arc::clone(&devices) as Arc<dyn Portable>, cache);
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\o", vec![]);
+    let (source, _source) = temp_dir("phone-root-src");
+    std::fs::write(source.join("a.txt"), b"hi").unwrap();
+    let (ws, cx) = setup_remote_with(cx, fs, r"C:\o", Arc::clone(&remotes));
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "load", loaded(r"C:\o"));
+
+    view.update(cx, |view, cx| {
+        view.run_op(
+            FileOp::Copy {
+                sources: vec![source.join("a.txt")],
+                dest: PathBuf::from("mtp://phone"),
+            },
+            crate::explorer::OpFollowUp::default(),
+            cx,
+        );
+    });
+    wait_until(cx, &view, "the storage dialog", |view| {
+        view.confirm_title().is_some()
+    });
+    // The second storage is chosen with Down, then Enter confirms.
+    cx.simulate_keystrokes("down enter");
+    let copied = RemoteUrl::from_path(Path::new("mtp://phone/SD card/a.txt")).unwrap();
+    wait_until(cx, &view, "the copy on the SD card", |_| {
+        remotes.stat(&copied).is_ok()
+    });
+    assert_eq!(remotes.read_head(&copied, 10).unwrap(), b"hi");
+    let internal = RemoteUrl::from_path(Path::new("mtp://phone/Internal/a.txt")).unwrap();
+    assert!(matches!(
+        remotes.stat(&internal),
+        Err(arke_remote::RemoteError::NotFound)
+    ));
+
+    // The chosen storage is remembered: the next copy to the root asks nothing.
+    std::fs::write(source.join("c.txt"), b"again").unwrap();
+    view.update(cx, |view, cx| {
+        view.run_op(
+            FileOp::Copy {
+                sources: vec![source.join("c.txt")],
+                dest: PathBuf::from("mtp://phone"),
+            },
+            crate::explorer::OpFollowUp::default(),
+            cx,
+        );
+    });
+    let remembered = RemoteUrl::from_path(Path::new("mtp://phone/SD card/c.txt")).unwrap();
+    wait_until(cx, &view, "the remembered storage", |_| {
+        remotes.stat(&remembered).is_ok()
+    });
+    assert!(
+        view.update(cx, |view, _| view.confirm_title().is_none()),
+        "a remembered storage asks nothing"
+    );
+
+    // One storage needs no question: the copy goes into it.
+    devices.plug("solo", "Solo", Node::folder([("Only", Node::folder([]))]));
+    std::fs::write(source.join("b.txt"), b"there").unwrap();
+    view.update(cx, |view, cx| {
+        view.run_op(
+            FileOp::Copy {
+                sources: vec![source.join("b.txt")],
+                dest: PathBuf::from("mtp://solo"),
+            },
+            crate::explorer::OpFollowUp::default(),
+            cx,
+        );
+    });
+    let copied = RemoteUrl::from_path(Path::new("mtp://solo/Only/b.txt")).unwrap();
+    wait_until(cx, &view, "the copy in the only storage", |_| {
+        remotes.stat(&copied).is_ok()
+    });
+    assert_eq!(remotes.read_head(&copied, 10).unwrap(), b"there");
+    assert!(
+        view.update(cx, |view, _| view.confirm_title().is_none()),
+        "a phone with one storage asks nothing"
+    );
+}
+
+/// Copying a folder to a phone uploads its files through the same calls as a server; a rename
+/// and a delete on the phone go there, not through a staging copy.
+#[test]
+fn copying_to_a_phone_uploads_and_changes_it() {
+    use crate::shell::OpProgress;
+    use arke_core::remote::RemoteUrl;
+    use arke_remote::testing_mtp::{FakeDevices, Node};
+
+    let devices = Arc::new(FakeDevices::default());
+    devices.plug(
+        "phone",
+        "Phone",
+        Node::folder([(
+            "Internal",
+            Node::folder([("DCIM", Node::folder([])), ("Pictures", Node::folder([]))]),
+        )]),
+    );
+    let (cache, _cache) = temp_dir("cache");
+    let remotes =
+        crate::remote_shell::test_remotes_with(Arc::clone(&devices) as Arc<dyn Portable>, cache);
+    let local = Arc::new(FakeShell::default());
+    let shell = crate::remote_shell::RemoteShell::new(
+        Arc::clone(&local) as Arc<dyn Shell>,
+        Arc::clone(&remotes),
+    );
+    let (source, _source) = temp_dir("upload");
+    std::fs::create_dir(source.join("album")).unwrap();
+    std::fs::write(source.join("album").join("a.txt"), b"hello").unwrap();
+    let dcim = PathBuf::from("mtp://phone/Internal/DCIM");
+    let progress = Arc::new(OpProgress::default());
+    let (result, undo) = shell.file_op_tracked(
+        &FileOp::Copy {
+            sources: vec![source.join("album")],
+            dest: dcim.clone(),
+        },
+        None,
+        &progress,
+    );
+    assert!(matches!(result, Ok(OpOutcome::Done)), "{result:?}");
+    assert!(undo.is_none());
+    let file = dcim.join("album").join("a.txt");
+    assert_eq!(
+        remotes
+            .read(&RemoteUrl::from_path(&file).unwrap(), 100)
+            .unwrap(),
+        b"hello"
+    );
+    assert_eq!(progress.bytes.load(Ordering::Relaxed), 5);
+
+    // A phone that says it has no room is refused before the upload starts.
+    devices.set_free_space(Some(0));
+    std::fs::write(source.join("too.bin"), b"xxx").unwrap();
+    let (result, _) = shell.file_op_tracked(
+        &FileOp::Copy {
+            sources: vec![source.join("too.bin")],
+            dest: dcim.clone(),
+        },
+        None,
+        &progress,
+    );
+    assert!(matches!(
+        result,
+        Err(crate::shell::ShellError::Remote(
+            arke_remote::RemoteError::NoSpace
+        ))
+    ));
+    devices.set_free_space(None);
+
+    // Renaming on the phone is a rename, not a copy out and in.
+    let renamed = dcim.join("album").join("b.txt");
+    let (result, _) = shell.file_op_tracked(
+        &FileOp::Rename {
+            path: file,
+            new_name: "b.txt".into(),
+        },
+        None,
+        &progress,
+    );
+    assert!(matches!(result, Ok(OpOutcome::Done)), "{result:?}");
+    assert_eq!(
+        remotes
+            .read(&RemoteUrl::from_path(&renamed).unwrap(), 100)
+            .unwrap(),
+        b"hello"
+    );
+
+    // Deleting the folder takes the file with it.
+    let (result, _) = shell.file_op_tracked(
+        &FileOp::Delete {
+            paths: vec![dcim.join("album")],
+            recycle: false,
+        },
+        None,
+        &progress,
+    );
+    assert!(matches!(result, Ok(OpOutcome::Done)), "{result:?}");
+    assert!(matches!(
+        remotes.stat(&RemoteUrl::from_path(&renamed).unwrap()),
+        Err(arke_remote::RemoteError::NotFound)
+    ));
 }
 
 /// A program moved cut remote items out of a folder (#529): every pane showing that folder

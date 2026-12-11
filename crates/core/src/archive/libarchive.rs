@@ -390,6 +390,43 @@ fn volumes_for(kind: ArchiveKind, path: &Path) -> Vec<PathBuf> {
     }
 }
 
+/// Extracts one entry by its displayed path, stopping after it is read.
+pub(super) fn extract_entry(
+    api: &'static Api,
+    kind: ArchiveKind,
+    path: &Path,
+    entry: &str,
+    dest: &Path,
+    decode_legacy: &dyn Fn(&[u8]) -> String,
+) -> Result<bool, ArchiveError> {
+    let volumes = volumes_for(kind, path);
+    let mut reader = Reader::open(api, kind, &volumes, decode_legacy)?;
+    while let Some(header) = reader.next(kind)? {
+        if header.kind != EntryType::File
+            || header.encrypted
+            || display_name(&header.name, decode_legacy) != entry
+        {
+            continue;
+        }
+        if let Some(parent) = dest.parent() {
+            fs::create_dir_all(parent).map_err(|source| ArchiveError::Create {
+                path: parent.to_path_buf(),
+                source,
+            })?;
+        }
+        let mut out = fs::File::create(dest).map_err(|source| ArchiveError::Create {
+            path: dest.to_path_buf(),
+            source,
+        })?;
+        io::copy(&mut reader, &mut out).map_err(|source| ArchiveError::Read {
+            path: dest.to_path_buf(),
+            source,
+        })?;
+        return Ok(true);
+    }
+    Ok(false)
+}
+
 /// Lists entries, stopping at item `max` (a solid RAR has to decode to skip, so the rest is not
 /// read just for totals).
 pub(super) fn list(

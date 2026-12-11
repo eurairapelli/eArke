@@ -88,6 +88,7 @@ impl Explorer {
                 }
             }
             C::Open => self.open_targets(&targets, cx),
+            C::Custom(ix) => self.run_custom_command(ix, &targets, cx),
             C::OpenInNewTab => {
                 if let Some((path, true)) = targets.first().cloned() {
                     cx.emit(ExplorerEvent::OpenInNewTab {
@@ -292,6 +293,11 @@ impl Explorer {
                     cx.emit(ExplorerEvent::ImportSettings(path));
                 }
             }
+            C::ImportPhotos => self.start_phone_import(cx),
+            C::Checksums(action) => self.checksums(action, cx),
+            C::FindDuplicates => self.start_duplicate_scan(window, cx),
+            C::BatchRename => self.start_batch_rename(window, cx),
+            C::EditTags => self.start_tag_editor(window, cx),
             // The same as the buttons in the pane row.
             C::ToggleSync => cx.emit(ExplorerEvent::ToggleSync),
             C::ToggleCompare => cx.emit(ExplorerEvent::ToggleCompare),
@@ -334,9 +340,66 @@ impl Explorer {
         cx.notify();
     }
 
+    /// Runs a command from `commands.json` for each selected target (or for the folder shown),
+    /// as an external program with no shell in between.
+    fn run_custom_command(
+        &mut self,
+        ix: usize,
+        targets: &[(PathBuf, bool)],
+        cx: &mut Context<Self>,
+    ) {
+        let store = crate::custom_commands::CommandStore::global(cx);
+        let Some(command) = store.read(cx).commands().get(ix).cloned() else {
+            return;
+        };
+        let mut items = targets.to_vec();
+        if items.is_empty()
+            && let Some(path) = self.current_path()
+        {
+            items.push((path.to_path_buf(), true));
+        }
+        let items: Vec<(PathBuf, bool)> = items
+            .into_iter()
+            .filter(|(path, is_dir)| command.matches(path, *is_dir))
+            .collect();
+        if items.is_empty() {
+            return;
+        }
+        let tx = self.events_tx.clone();
+        let name = command.name.clone();
+        spawn_thread("custom-command", move || {
+            for (path, is_dir) in items {
+                let mut child = std::process::Command::new(&command.program);
+                child
+                    .args(command.arguments_for(&path, is_dir))
+                    .current_dir(crate::custom_commands::CustomCommand::working_dir(
+                        &path, is_dir,
+                    ));
+                // No console window flashes up; the program shows its own window if it has one.
+                #[cfg(windows)]
+                {
+                    use std::os::windows::process::CommandExt as _;
+                    child.creation_flags(0x0800_0000);
+                }
+                if let Err(error) = child.spawn() {
+                    let text = t!("custom_command.failed", name = name.as_str(), error = error)
+                        .into_owned();
+                    let _ = tx.send(AppEvent::Notice(Err(text)));
+                    break;
+                }
+            }
+        });
+    }
+
     fn open_targets(&mut self, targets: &[(PathBuf, bool)], cx: &mut Context<Self>) {
         if let [(path, true)] = targets {
             self.navigate(path.clone(), arke_core::NavKind::New, cx);
+            return;
+        }
+        if self.archive.is_some()
+            && let Some((path, false)) = targets.first()
+        {
+            self.open_archive_entry(path.clone());
             return;
         }
         // Multiple selection: open all files at once (#747). Only one folder could be entered,

@@ -1107,6 +1107,39 @@ notice.recycled_other:
   ru: "В корзину перемещено элементов: %{count}"
   fr: "%{count} éléments déplacés vers la Corbeille"
   ko: "항목 %{count}개를 휴지통으로 이동했습니다"
+notice.recycled_few:
+  en: "Moved %{count} items to Recycle Bin"
+  zh-TW: "已將 %{count} 個項目移到資源回收筒"
+  zh-CN: "已将 %{count} 个项目移到回收站"
+  de: "%{count} Elemente in den Papierkorb verschoben"
+  es: "%{count} elementos movidos a la Papelera de reciclaje"
+  pt-BR: "%{count} itens movidos para a Lixeira"
+  ja: "%{count} 個の項目をごみ箱に移動しました"
+  ru: Перемещено в Корзину %{count} элемента
+  fr: "%{count} éléments déplacés vers la Corbeille"
+  ko: "항목 %{count}개를 휴지통으로 이동했습니다"
+custom_command.title:
+  en: "Custom commands"
+  zh-TW: "自訂命令"
+  zh-CN: "自定义命令"
+  de: "Eigene Befehle"
+  es: "Comandos propios"
+  pt-BR: "Comandos próprios"
+  ja: "カスタムコマンド"
+  ru: "Свои команды"
+  fr: "Commandes personnelles"
+  ko: "사용자 명령"
+custom_command.failed:
+  en: "Couldn't run “%{name}”: %{error}"
+  zh-TW: "無法執行「%{name}」：%{error}"
+  zh-CN: "无法运行“%{name}”：%{error}"
+  de: "„%{name}“ konnte nicht gestartet werden: %{error}"
+  es: "No se pudo ejecutar “%{name}”: %{error}"
+  pt-BR: "Não foi possível executar “%{name}”: %{error}"
+  ja: "「%{name}」を実行できませんでした: %{error}"
+  ru: "Не удалось запустить «%{name}»: %{error}"
+  fr: "Impossible de lancer « %{name} » : %{error}"
+  ko: "“%{name}”을(를) 실행할 수 없습니다: %{error}"
 error.open_failed:
   en: "Couldn't open %{name}: %{error}"
   zh-TW: 無法開啟 %{name}：%{error}
@@ -1670,6 +1703,930 @@ op.paste:
   ru: "Вставить"
   fr: "Coller"
   ko: "붙여넣기"
+op.import:
+  en: Import from phone
+  zh-TW: 從手機匯入
+  zh-CN: 从手机导入
+  de: Vom Telefon importieren
+  es: Importar del teléfono
+  pt-BR: Importar do telefone
+  ja: スマートフォンからインポート
+  ru: "Импорт с телефона"
+  fr: "Importer depuis le téléphone"
+  ko: "휴대폰에서 가져오기"
+op.checksum:
+  en: Checksums
+  zh-TW: 校驗碼
+  zh-CN: 校验和
+  de: Prüfsummen
+  es: Sumas de comprobación
+  pt-BR: Somas de verificação
+  ja: チェックサム
+  ru: "Контрольные суммы"
+  fr: "Sommes de contrôle"
+  ko: "체크섬"
+op.find_duplicates:
+  en: Find duplicates
+  zh-TW: 尋找重複項目
+  zh-CN: 查找重复项
+  de: Duplikate suchen
+  es: Buscar duplicados
+  pt-BR: Localizar duplicados
+  ja: 重複を検索
+  ru: "Поиск дубликатов"
+  fr: "Rechercher les doublons"
+  ko: "중복 찾기"
+duplicates.title:
+  en: Duplicate files
+  zh-TW: 重複檔案
+  zh-CN: 重复文件
+  de: Doppelte Dateien
+  es: Archivos duplicados
+  pt-BR: Arquivos duplicados
+  ja: 重複ファイル
+  ru: "Дубликаты файлов"
+  fr: "Fichiers en double"
+  ko: "중복 파일"
+duplicates.scanning:
+  en: "Scanning… %{count} files so far"
+  zh-TW: "正在掃描… 已檢查 %{count} 個檔案"
+  zh-CN: "正在扫描… 已检查 %{count} 个文件"
+  de: "Wird durchsucht… bisher %{count} Dateien"
+  es: "Analizando… %{count} archivos hasta ahora"
+  pt-BR: "Analisando… %{count} arquivos até agora"
+  ja: "スキャン中… これまでに %{count} 個のファイル"
+  ru: "Сканирование… проверено файлов: %{count}"
+  fr: "Analyse… %{count} fichiers jusqu'ici"
+  ko: "검사 중… 지금까지 파일 %{count}개"
+duplicates.cancelled:
+  en: The scan was stopped
+  zh-TW: 掃描已停止
+  zh-CN: 扫描已停止
+  de: Die Suche wurde angehalten
+  es: Se detuvo el análisis
+  pt-BR: A análise foi interrompida
+  ja: スキャンを停止しました
+  ru: "Поиск остановлен"
+  fr: "L'analyse a été arrêtée"
+  ko: "검사를 중지했습니다"
+duplicates.none:
+  en: No duplicate files found
+  zh-TW: 找不到重複檔案
+  zh-CN: 没有找到重复文件
+  de: Keine doppelten Dateien gefunden
+  es: No se encontraron archivos duplicados
+  pt-BR: Nenhum arquivo duplicado encontrado
+  ja: 重複ファイルは見つかりませんでした
+  ru: "Дубликаты файлов не найдены"
+  fr: "Aucun fichier en double trouvé"
+  ko: "중복 파일을 찾지 못했습니다"
+duplicates.summary:
+  en: "%{groups} groups, %{copies} extra copies, %{size} wasted"
+  zh-TW: "%{groups} 組、%{copies} 個多餘副本，浪費 %{size}"
+  zh-CN: "%{groups} 组、%{copies} 个多余副本，浪费 %{size}"
+  de: "%{groups} Gruppen, %{copies} zusätzliche Kopien, %{size} verschwendet"
+  es: "%{groups} grupos, %{copies} copias de más, %{size} desperdiciados"
+  pt-BR: "%{groups} grupos, %{copies} cópias extras, %{size} desperdiçados"
+  ja: "%{groups} 組、余分なコピー %{copies} 個、%{size} の無駄"
+  ru: "Групп: %{groups}, лишних копий: %{copies}, зря занято: %{size}"
+  fr: "%{groups} groupes, %{copies} copies en trop, %{size} gaspillés"
+  ko: "%{groups}개 그룹, 여분 복사본 %{copies}개, %{size} 낭비"
+duplicates.group:
+  en: "%{count} copies · %{size}"
+  zh-TW: "%{count} 個副本 · %{size}"
+  zh-CN: "%{count} 个副本 · %{size}"
+  de: "%{count} Kopien · %{size}"
+  es: "%{count} copias · %{size}"
+  pt-BR: "%{count} cópias · %{size}"
+  ja: "%{count} 個のコピー · %{size}"
+  ru: "Копий: %{count} · %{size}"
+  fr: "%{count} copies · %{size}"
+  ko: "복사본 %{count}개 · %{size}"
+duplicates.more:
+  en: "%{count} more groups are not shown"
+  zh-TW: "另有 %{count} 組未顯示"
+  zh-CN: "另有 %{count} 组未显示"
+  de: "%{count} weitere Gruppen werden nicht angezeigt"
+  es: "No se muestran %{count} grupos más"
+  pt-BR: "%{count} grupos a mais não são mostrados"
+  ja: "残り %{count} 組は表示されていません"
+  ru: "Еще групп не показано: %{count}"
+  fr: "%{count} autres groupes ne sont pas affichés"
+  ko: "%{count}개 그룹은 표시되지 않습니다"
+duplicates.delete:
+  en: Delete %{count} copies
+  zh-TW: 刪除 %{count} 個副本
+  zh-CN: 删除 %{count} 个副本
+  de: "%{count} Kopien löschen"
+  es: "Eliminar %{count} copias"
+  pt-BR: "Excluir %{count} cópias"
+  ja: "%{count} 個のコピーを削除"
+  ru: "Удалить копии: %{count}"
+  fr: "Supprimer %{count} copies"
+  ko: "복사본 %{count}개 삭제"
+duplicates.keep:
+  en: Keep
+  zh-TW: 保留
+  zh-CN: 保留
+  de: Behalten
+  es: Conservar
+  pt-BR: Manter
+  ja: 残す
+  ru: "Оставить"
+  fr: "Conserver"
+  ko: "유지"
+duplicates.kept:
+  en: Kept
+  zh-TW: 已保留
+  zh-CN: 已保留
+  de: Behalten
+  es: Conservado
+  pt-BR: Mantido
+  ja: 残しています
+  ru: "Оставлено"
+  fr: "Conservé"
+  ko: "유지됨"
+duplicates.close:
+  en: Close
+  zh-TW: 關閉
+  zh-CN: 关闭
+  de: Schließen
+  es: Cerrar
+  pt-BR: Fechar
+  ja: 閉じる
+  ru: "Закрыть"
+  fr: "Fermer"
+  ko: "닫기"
+duplicates.real_files:
+  en: Duplicates can be found among files on this PC, not inside an archive
+  zh-TW: 重複檔案只能在實際檔案中尋找，不能在壓縮檔內
+  zh-CN: 重复文件只能在真实文件中查找，不能在压缩包内
+  de: Duplikate lassen sich nur unter Dateien auf diesem PC finden, nicht in einem Archiv
+  es: Los duplicados se buscan entre archivos de este PC, no dentro de un archivo comprimido
+  pt-BR: Duplicados podem ser encontrados entre arquivos neste PC, não dentro de um arquivo compactado
+  ja: 重複ファイルはこの PC 上のファイルから探せます。アーカイブ内は対象外です
+  ru: "Дубликаты ищутся среди файлов на этом ПК, а не внутри архива"
+  fr: "Les doublons se cherchent parmi les fichiers de ce PC, pas dans une archive"
+  ko: "중복 파일은 압축 파일 내부가 아닌 이 PC의 파일에서 찾을 수 있습니다"
+saved.title:
+  en: Saved searches
+  zh-TW: 已儲存的搜尋
+  zh-CN: 已保存的搜索
+  de: Gespeicherte Suchen
+  es: Búsquedas guardadas
+  pt-BR: Pesquisas salvas
+  ja: 保存した検索
+  ru: "Сохранённые поиски"
+  fr: "Recherches enregistrées"
+  ko: "저장된 검색"
+saved.count:
+  en: "%{count} saved searches"
+  zh-TW: "已儲存 %{count} 個搜尋"
+  zh-CN: "已保存 %{count} 个搜索"
+  de: "%{count} gespeicherte Suchen"
+  es: "%{count} búsquedas guardadas"
+  pt-BR: "%{count} pesquisas salvas"
+  ja: "保存した検索 %{count} 件"
+  ru: "Сохранённых поисков: %{count}"
+  fr: "%{count} recherches enregistrées"
+  ko: "저장된 검색 %{count}개"
+saved.empty:
+  en: No saved searches yet.
+  zh-TW: 尚無已儲存的搜尋。
+  zh-CN: 还没有保存的搜索。
+  de: Noch keine gespeicherten Suchen.
+  es: Aún no hay búsquedas guardadas.
+  pt-BR: Ainda não há pesquisas salvas.
+  ja: 保存した検索はまだありません。
+  ru: "Сохранённых поисков пока нет."
+  fr: "Aucune recherche enregistrée pour l'instant."
+  ko: "저장된 검색이 없습니다."
+saved.name:
+  en: Name
+  zh-TW: 名稱
+  zh-CN: 名称
+  de: Name
+  es: Nombre
+  pt-BR: Nome
+  ja: 名前
+  ru: "Название"
+  fr: "Nom"
+  ko: "이름"
+saved.hint:
+  en: A name for the search being saved, or for renaming the selected one.
+  zh-TW: 要儲存或重新命名所選搜尋的名稱。
+  zh-CN: 要保存的搜索名称，或用于重命名所选搜索。
+  de: Ein Name für die zu speichernde oder die ausgewählte Suche.
+  es: Un nombre para la búsqueda que se guarda o para renombrar la seleccionada.
+  pt-BR: Um nome para a pesquisa a salvar ou para renomear a selecionada.
+  ja: 保存する検索の名前、または選択した検索の新しい名前。
+  ru: "Имя для сохраняемого поиска или новое имя выбранного."
+  fr: "Un nom pour la recherche à enregistrer ou pour renommer celle qui est sélectionnée."
+  ko: "저장할 검색의 이름 또는 선택한 검색의 새 이름."
+saved.nothing_to_save:
+  en: Type a search in the box first.
+  zh-TW: 請先在方塊中輸入搜尋。
+  zh-CN: 请先在框中输入搜索。
+  de: Geben Sie zuerst eine Suche in das Feld ein.
+  es: Escribe antes una búsqueda en el cuadro.
+  pt-BR: Digite antes uma pesquisa na caixa.
+  ja: 先に検索ボックスへ検索語を入力してください。
+  ru: "Сначала введите поиск в поле."
+  fr: "Saisissez d'abord une recherche dans le champ."
+  ko: "먼저 검색 상자에 검색어를 입력하세요."
+saved.full:
+  en: "At most %{max} searches can be saved."
+  zh-TW: "最多隻能儲存 %{max} 個搜尋。"
+  zh-CN: "最多只能保存 %{max} 个搜索。"
+  de: "Es lassen sich höchstens %{max} Suchen speichern."
+  es: "Se pueden guardar como máximo %{max} búsquedas."
+  pt-BR: "É possível salvar no máximo %{max} pesquisas."
+  ja: "保存できる検索は最大 %{max} 件です。"
+  ru: "Можно сохранить не больше %{max} поисков."
+  fr: "On peut enregistrer au plus %{max} recherches."
+  ko: "검색은 최대 %{max}개까지 저장할 수 있습니다."
+saved.saved:
+  en: "Saved “%{name}”"
+  zh-TW: "已儲存「%{name}」"
+  zh-CN: "已保存“%{name}”"
+  de: "„%{name}“ gespeichert"
+  es: "“%{name}” guardada"
+  pt-BR: "“%{name}” salva"
+  ja: "「%{name}」を保存しました"
+  ru: "Сохранено: «%{name}»"
+  fr: "« %{name} » enregistrée"
+  ko: "‘%{name}’ 저장됨"
+saved.name_empty:
+  en: The name is empty.
+  zh-TW: 名稱為空。
+  zh-CN: 名称为空。
+  de: Der Name ist leer.
+  es: El nombre está vacío.
+  pt-BR: O nome está vazio.
+  ja: 名前が空です。
+  ru: "Имя пустое."
+  fr: "Le nom est vide."
+  ko: "이름이 비어 있습니다."
+saved.save_current:
+  en: Save this search
+  zh-TW: 儲存此搜尋
+  zh-CN: 保存此搜索
+  de: Diese Suche speichern
+  es: Guardar esta búsqueda
+  pt-BR: Salvar esta pesquisa
+  ja: この検索を保存
+  ru: "Сохранить поиск"
+  fr: "Enregistrer cette recherche"
+  ko: "이 검색 저장"
+saved.rename:
+  en: Rename
+  zh-TW: 重新命名
+  zh-CN: 重命名
+  de: Umbenennen
+  es: Cambiar nombre
+  pt-BR: Renomear
+  ja: 名前を変更
+  ru: "Переименовать"
+  fr: "Renommer"
+  ko: "이름 바꾸기"
+saved.remove:
+  en: Remove
+  zh-TW: 移除
+  zh-CN: 移除
+  de: Entfernen
+  es: Quitar
+  pt-BR: Remover
+  ja: 削除
+  ru: "Удалить"
+  fr: "Retirer"
+  ko: "제거"
+saved.open:
+  en: Open
+  zh-TW: 開啟
+  zh-CN: 打开
+  de: Öffnen
+  es: Abrir
+  pt-BR: Abrir
+  ja: 開く
+  ru: "Открыть"
+  fr: "Ouvrir"
+  ko: "열기"
+tags.title:
+  en: Tags
+  zh-TW: 標籤
+  zh-CN: 标签
+  de: Tags
+  es: Etiquetas
+  pt-BR: Etiquetas
+  ja: タグ
+  ru: "Метки"
+  fr: "Étiquettes"
+  ko: "태그"
+tags.count:
+  en: "%{count} items selected"
+  zh-TW: "已選取 %{count} 個項目"
+  zh-CN: "已选择 %{count} 个项目"
+  de: "%{count} Elemente ausgewählt"
+  es: "%{count} elementos seleccionados"
+  pt-BR: "%{count} itens selecionados"
+  ja: "%{count} 個の項目を選択中"
+  ru: "Выбрано элементов: %{count}"
+  fr: "%{count} éléments sélectionnés"
+  ko: "항목 %{count}개 선택됨"
+tags.none:
+  en: The selection has no tags yet.
+  zh-TW: 選取的項目尚無標籤。
+  zh-CN: 所选项目还没有标签。
+  de: Die Auswahl hat noch keine Tags.
+  es: La selección aún no tiene etiquetas.
+  pt-BR: A seleção ainda não tem etiquetas.
+  ja: 選択した項目にはまだタグがありません。
+  ru: "У выбранных элементов пока нет меток."
+  fr: "La sélection n'a pas encore d'étiquettes."
+  ko: "선택한 항목에는 아직 태그가 없습니다."
+tags.on_selection:
+  en: On the selection
+  zh-TW: 選取項目上的標籤
+  zh-CN: 所选项目的标签
+  de: Auf der Auswahl
+  es: En la selección
+  pt-BR: Na seleção
+  ja: 選択項目のタグ
+  ru: "У выбранных элементов"
+  fr: "Sur la sélection"
+  ko: "선택 항목의 태그"
+tags.all:
+  en: Other tags
+  zh-TW: 其他標籤
+  zh-CN: 其他标签
+  de: Andere Tags
+  es: Otras etiquetas
+  pt-BR: Outras etiquetas
+  ja: ほかのタグ
+  ru: "Другие метки"
+  fr: "Autres étiquettes"
+  ko: "다른 태그"
+tags.add:
+  en: Add a tag
+  zh-TW: 新增標籤
+  zh-CN: 添加标签
+  de: Tag hinzufügen
+  es: Añadir una etiqueta
+  pt-BR: Adicionar uma etiqueta
+  ja: タグを追加
+  ru: "Добавить метку"
+  fr: "Ajouter une étiquette"
+  ko: "태그 추가"
+tags.hint:
+  en: Type a tag and press Enter. Case does not matter.
+  zh-TW: 輸入標籤後按 Enter。大小寫不拘。
+  zh-CN: 输入标签后按 Enter。不区分大小写。
+  de: Tag eingeben und Enter drücken. Groß- und Kleinschreibung zählt nicht.
+  es: Escribe una etiqueta y pulsa Intro. No distingue mayúsculas.
+  pt-BR: Digite uma etiqueta e pressione Enter. Maiúsculas não importam.
+  ja: タグを入力して Enter を押します。大文字と小文字は区別されません。
+  ru: "Введите метку и нажмите Enter. Регистр не важен."
+  fr: "Saisissez une étiquette et appuyez sur Entrée. La casse n'a pas d'importance."
+  ko: "태그를 입력하고 Enter를 누르세요. 대소문자는 구분하지 않습니다."
+tags.done:
+  en: Done
+  zh-TW: 完成
+  zh-CN: 完成
+  de: Fertig
+  es: Listo
+  pt-BR: Concluído
+  ja: 完了
+  ru: "Готово"
+  fr: "Terminé"
+  ko: "완료"
+tags.full:
+  en: "The tag list is full (%{max} files). Remove a tag from a file first."
+  zh-TW: "標籤清單已滿（%{max} 個檔案）。請先移除某個檔案的標籤。"
+  zh-CN: "标签列表已满（%{max} 个文件）。请先移除某个文件的标签。"
+  de: "Die Tag-Liste ist voll (%{max} Dateien). Entfernen Sie zuerst einen Tag von einer Datei."
+  es: "La lista de etiquetas está llena (%{max} archivos). Quita antes una etiqueta de un archivo."
+  pt-BR: "A lista de etiquetas está cheia (%{max} arquivos). Remova antes uma etiqueta de um arquivo."
+  ja: "タグ一覧がいっぱいです（%{max} ファイル）。先にいずれかのファイルからタグを外してください。"
+  ru: "Список меток заполнен (%{max} файлов). Сначала снимите метку с какого-нибудь файла."
+  fr: "La liste d'étiquettes est pleine (%{max} fichiers). Retirez d'abord une étiquette d'un fichier."
+  ko: "태그 목록이 가득 찼습니다(%{max}개 파일). 먼저 파일에서 태그를 제거하세요."
+tags.real_files:
+  en: Tags belong to files on this PC, not to the contents of an archive
+  zh-TW: 標籤屬於此 PC 的檔案，不適用於壓縮檔內容
+  zh-CN: 标签属于此 PC 的文件，不适用于压缩包内容
+  de: Tags gehören zu Dateien auf diesem PC, nicht zu Inhalten eines Archivs
+  es: Las etiquetas pertenecen a archivos de este PC, no al contenido de un archivo comprimido
+  pt-BR: Etiquetas pertencem a arquivos deste PC, não ao conteúdo de um arquivo compactado
+  ja: タグはこの PC のファイルに付くもので、アーカイブ内の内容には付きません
+  ru: "Метки относятся к файлам на этом ПК, а не к содержимому архива"
+  fr: "Les étiquettes appartiennent aux fichiers de ce PC, pas au contenu d'une archive"
+  ko: "태그는 이 PC의 파일에 붙는 것이며 압축 파일 내용에는 적용되지 않습니다"
+batch.title:
+  en: Batch rename
+  zh-TW: 批次重新命名
+  zh-CN: 批量重命名
+  de: Mehrfach umbenennen
+  es: Cambiar nombre en lote
+  pt-BR: Renomear em lote
+  ja: 一括名前変更
+  ru: "Пакетное переименование"
+  fr: "Renommer en lot"
+  ko: "일괄 이름 바꾸기"
+batch.preview:
+  en: "%{count} items will be renamed"
+  zh-TW: "將會重新命名 %{count} 個項目"
+  zh-CN: "将重命名 %{count} 个项目"
+  de: "%{count} Elemente werden umbenannt"
+  es: "Se cambiará el nombre de %{count} elementos"
+  pt-BR: "%{count} itens serão renomeados"
+  ja: "%{count} 個の項目の名前を変更します"
+  ru: "Будет переименовано элементов: %{count}"
+  fr: "%{count} éléments seront renommés"
+  ko: "항목 %{count}개의 이름을 바꿉니다"
+batch.presets:
+  en: Presets
+  zh-TW: 預設集
+  zh-CN: 预设
+  de: Voreinstellungen
+  es: Ajustes guardados
+  pt-BR: Predefinições
+  ja: プリセット
+  ru: "Наборы"
+  fr: "Préréglages"
+  ko: "프리셋"
+batch.delete_preset:
+  en: Delete preset
+  zh-TW: 刪除預設集
+  zh-CN: 删除预设
+  de: Voreinstellung löschen
+  es: Eliminar ajuste
+  pt-BR: Excluir predefinição
+  ja: プリセットを削除
+  ru: "Удалить набор"
+  fr: "Supprimer le préréglage"
+  ko: "프리셋 삭제"
+batch.save_preset:
+  en: Save
+  zh-TW: 儲存
+  zh-CN: 保存
+  de: Speichern
+  es: Guardar
+  pt-BR: Salvar
+  ja: 保存
+  ru: "Сохранить"
+  fr: "Enregistrer"
+  ko: "저장"
+batch.new_preset:
+  en: Save as preset…
+  zh-TW: 儲存為預設集…
+  zh-CN: 保存为预设…
+  de: Als Voreinstellung speichern…
+  es: Guardar como ajuste…
+  pt-BR: Salvar como predefinição…
+  ja: プリセットとして保存…
+  ru: "Сохранить как набор…"
+  fr: "Enregistrer comme préréglage…"
+  ko: "프리셋으로 저장…"
+batch.preset_name:
+  en: Preset name
+  zh-TW: 預設集名稱
+  zh-CN: 预设名称
+  de: Name der Voreinstellung
+  es: Nombre del ajuste
+  pt-BR: Nome da predefinição
+  ja: プリセット名
+  ru: "Название набора"
+  fr: "Nom du préréglage"
+  ko: "프리셋 이름"
+batch.find:
+  en: Find
+  zh-TW: 尋找
+  zh-CN: 查找
+  de: Suchen
+  es: Buscar
+  pt-BR: Localizar
+  ja: 検索
+  ru: "Найти"
+  fr: "Rechercher"
+  ko: "찾기"
+batch.replace:
+  en: Replace with
+  zh-TW: 取代為
+  zh-CN: 替换为
+  de: Ersetzen durch
+  es: Reemplazar por
+  pt-BR: Substituir por
+  ja: 置換後の文字列
+  ru: "Заменить на"
+  fr: "Remplacer par"
+  ko: "바꿀 내용"
+batch.regex:
+  en: Regular expression
+  zh-TW: 規則運算式
+  zh-CN: 正则表达式
+  de: Regulärer Ausdruck
+  es: Expresión regular
+  pt-BR: Expressão regular
+  ja: 正規表現
+  ru: "Регулярное выражение"
+  fr: "Expression régulière"
+  ko: "정규식"
+batch.format:
+  en: New name
+  zh-TW: 新名稱
+  zh-CN: 新名称
+  de: Neuer Name
+  es: Nombre nuevo
+  pt-BR: Novo nome
+  ja: 新しい名前
+  ru: "Новое имя"
+  fr: "Nouveau nom"
+  ko: "새 이름"
+batch.tokens:
+  en: "Use {name}, {ext}, {n} and {date}"
+  zh-TW: "可用 {name}、{ext}、{n} 與 {date}"
+  zh-CN: "可用 {name}、{ext}、{n} 和 {date}"
+  de: "{name}, {ext}, {n} und {date} einsetzen"
+  es: "Use {name}, {ext}, {n} y {date}"
+  pt-BR: "Use {name}, {ext}, {n} e {date}"
+  ja: "{name}、{ext}、{n}、{date} が使えます"
+  ru: "Можно использовать {name}, {ext}, {n} и {date}"
+  fr: "Utilisez {name}, {ext}, {n} et {date}"
+  ko: "{name}, {ext}, {n}, {date}을(를) 사용할 수 있습니다"
+batch.start:
+  en: Start at
+  zh-TW: 起始編號
+  zh-CN: 起始编号
+  de: Beginnen bei
+  es: Empezar en
+  pt-BR: Começar em
+  ja: 開始番号
+  ru: "Начать с"
+  fr: "Commencer à"
+  ko: "시작 번호"
+batch.digits:
+  en: Digits
+  zh-TW: 位數
+  zh-CN: 位数
+  de: Stellen
+  es: Dígitos
+  pt-BR: Dígitos
+  ja: 桁数
+  ru: "Цифр"
+  fr: "Chiffres"
+  ko: "자릿수"
+batch.rename:
+  en: Rename
+  zh-TW: 重新命名
+  zh-CN: 重命名
+  de: Umbenennen
+  es: Cambiar nombre
+  pt-BR: Renomear
+  ja: 名前を変更
+  ru: "Переименовать"
+  fr: "Renommer"
+  ko: "이름 바꾸기"
+batch.change:
+  en: "%{old} → %{new}"
+  zh-TW: "%{old} → %{new}"
+  zh-CN: "%{old} → %{new}"
+  de: "%{old} → %{new}"
+  es: "%{old} → %{new}"
+  pt-BR: "%{old} → %{new}"
+  ja: "%{old} → %{new}"
+  ru: "%{old} → %{new}"
+  fr: "%{old} → %{new}"
+  ko: "%{old} → %{new}"
+batch.same:
+  en: "“%{name}” keeps its name"
+  zh-TW: "「%{name}」維持原名"
+  zh-CN: "“%{name}”保持原名"
+  de: "„%{name}“ behält seinen Namen"
+  es: "“%{name}” conserva su nombre"
+  pt-BR: "“%{name}” mantém o nome"
+  ja: "「%{name}」は名前を変えません"
+  ru: "«%{name}» сохраняет имя"
+  fr: "« %{name} » garde son nom"
+  ko: "“%{name}”은(는) 이름을 유지합니다"
+batch.problem:
+  en: "%{old} → %{new}: %{problem}"
+  zh-TW: "%{old} → %{new}：%{problem}"
+  zh-CN: "%{old} → %{new}：%{problem}"
+  de: "%{old} → %{new}: %{problem}"
+  es: "%{old} → %{new}: %{problem}"
+  pt-BR: "%{old} → %{new}: %{problem}"
+  ja: "%{old} → %{new}: %{problem}"
+  ru: "%{old} → %{new}: %{problem}"
+  fr: "%{old} → %{new} : %{problem}"
+  ko: "%{old} → %{new}: %{problem}"
+batch.bad_regex:
+  en: "The regular expression is not valid: %{error}"
+  zh-TW: "規則運算式無效：%{error}"
+  zh-CN: "正则表达式无效：%{error}"
+  de: "Der reguläre Ausdruck ist ungültig: %{error}"
+  es: "La expresión regular no es válida: %{error}"
+  pt-BR: "A expressão regular não é válida: %{error}"
+  ja: "正規表現が無効です: %{error}"
+  ru: "Регулярное выражение неверно: %{error}"
+  fr: "L'expression régulière n'est pas valide : %{error}"
+  ko: "정규식이 올바르지 않습니다: %{error}"
+batch.unknown_token:
+  en: "Unknown placeholder %{token}"
+  zh-TW: "未知的佔位符 %{token}"
+  zh-CN: "未知的占位符 %{token}"
+  de: "Unbekannter Platzhalter %{token}"
+  es: "Marcador desconocido %{token}"
+  pt-BR: "Espaço reservado desconhecido %{token}"
+  ja: "不明なプレースホルダー %{token}"
+  ru: "Неизвестный заполнитель %{token}"
+  fr: "Paramètre inconnu %{token}"
+  ko: "알 수 없는 자리표시자 %{token}"
+batch.taken:
+  en: "“%{name}” is already used"
+  zh-TW: "「%{name}」已被使用"
+  zh-CN: "“%{name}”已被使用"
+  de: "„%{name}“ wird bereits verwendet"
+  es: "“%{name}” ya está en uso"
+  pt-BR: "“%{name}” já está em uso"
+  ja: "「%{name}」は既に使われています"
+  ru: "«%{name}» уже используется"
+  fr: "« %{name} » est déjà utilisé"
+  ko: "“%{name}”이(가) 이미 사용 중입니다"
+batch.select_files:
+  en: Select files or folders to rename
+  zh-TW: 請選取要重新命名的檔案或資料夾
+  zh-CN: 请选择要重命名的文件或文件夹
+  de: Wählen Sie Dateien oder Ordner zum Umbenennen
+  es: Seleccione archivos o carpetas para cambiar el nombre
+  pt-BR: Selecione arquivos ou pastas para renomear
+  ja: 名前を変更するファイルまたはフォルダーを選択してください
+  ru: "Выберите файлы или папки для переименования"
+  fr: "Sélectionnez les fichiers ou dossiers à renommer"
+  ko: "이름을 바꿀 파일이나 폴더를 선택하세요"
+batch.real_files:
+  en: Batch rename needs files on this PC, not inside an archive
+  zh-TW: 批次重新命名需要本機上的檔案，不能是壓縮檔內的項目
+  zh-CN: 批量重命名需要本机上的文件，不能是压缩包内的项目
+  de: Mehrfach umbenennen braucht Dateien auf diesem PC, keine in einem Archiv
+  es: El cambio de nombre en lote necesita archivos de este PC, no de un archivo comprimido
+  pt-BR: Renomear em lote precisa de arquivos neste PC, não dentro de um arquivo compactado
+  ja: 一括名前変更にはこの PC 上のファイルが必要です。アーカイブ内は使えません
+  ru: "Для пакетного переименования нужны файлы на этом ПК, а не внутри архива"
+  fr: "Renommer en lot nécessite des fichiers de ce PC, pas d'une archive"
+  ko: "일괄 이름 바꾸기는 압축 파일 내부가 아닌 이 PC의 파일에 사용할 수 있습니다"
+checksum.copied_one:
+  en: The hash is on the clipboard
+  zh-TW: 雜湊已複製到剪貼簿
+  zh-CN: 哈希已复制到剪贴板
+  de: Der Hash ist in der Zwischenablage
+  es: El hash está en el portapapeles
+  pt-BR: O hash está na área de transferência
+  ja: ハッシュをクリップボードにコピーしました
+  ru: "Хеш скопирован в буфер обмена"
+  fr: "Le hachage est dans le presse-papiers"
+  ko: "해시를 클립보드에 복사했습니다"
+checksum.copied_many:
+  en: "%{count} hashes are on the clipboard"
+  zh-TW: "%{count} 個雜湊已複製到剪貼簿"
+  zh-CN: "%{count} 个哈希已复制到剪贴板"
+  de: "%{count} Hashes sind in der Zwischenablage"
+  es: "%{count} hashes están en el portapapeles"
+  pt-BR: "%{count} hashes estão na área de transferência"
+  ja: "%{count} 個のハッシュをクリップボードにコピーしました"
+  ru: "Хеши (%{count}) скопированы в буфер обмена"
+  fr: "%{count} hachages sont dans le presse-papiers"
+  ko: "해시 %{count}개를 클립보드에 복사했습니다"
+checksum.read_failed:
+  en: "%{count} files couldn't be read"
+  zh-TW: "%{count} 個檔案無法讀取"
+  zh-CN: "%{count} 个文件无法读取"
+  de: "%{count} Dateien konnten nicht gelesen werden"
+  es: "%{count} archivos no se pudieron leer"
+  pt-BR: "%{count} arquivos não puderam ser lidos"
+  ja: "%{count} 個のファイルを読み取れませんでした"
+  ru: "Не удалось прочитать файлов: %{count}"
+  fr: "%{count} fichiers n'ont pas pu être lus"
+  ko: "파일 %{count}개를 읽지 못했습니다"
+checksum.match:
+  en: All %{count} checksums match
+  zh-TW: "%{count} 個校驗碼全部相符"
+  zh-CN: "%{count} 个校验和全部匹配"
+  de: Alle %{count} Prüfsummen stimmen überein
+  es: Las %{count} sumas de comprobación coinciden
+  pt-BR: As %{count} somas de verificação coincidem
+  ja: "%{count} 個のチェックサムがすべて一致しました"
+  ru: "Все контрольные суммы (%{count}) совпадают"
+  fr: "Les %{count} sommes de contrôle correspondent"
+  ko: "체크섬 %{count}개가 모두 일치합니다"
+checksum.bad_one:
+  en: A checksum doesn't match; the details are below
+  zh-TW: 有校驗碼不符，詳情如下
+  zh-CN: 有校验和不匹配，详情如下
+  de: Eine Prüfsumme stimmt nicht; die Einzelheiten stehen unten
+  es: Una suma de comprobación no coincide; los detalles están abajo
+  pt-BR: Uma soma de verificação não coincide; os detalhes estão abaixo
+  ja: 一致しないチェックサムがあります。詳細は以下です
+  ru: "Одна контрольная сумма не совпадает; подробности ниже"
+  fr: "Une somme de contrôle ne correspond pas ; les détails sont ci-dessous"
+  ko: "일치하지 않는 체크섬이 있습니다. 자세한 내용은 아래에 있습니다"
+checksum.bad_many:
+  en: "%{count} checksums don't match or couldn't be checked; the details are below"
+  zh-TW: "%{count} 個校驗碼不符或無法檢查，詳情如下"
+  zh-CN: "%{count} 个校验和不匹配或无法检查，详情如下"
+  de: "%{count} Prüfsummen stimmen nicht oder konnten nicht geprüft werden; die Einzelheiten stehen unten"
+  es: "%{count} sumas no coinciden o no se pudieron comprobar; los detalles están abajo"
+  pt-BR: "%{count} somas não coincidem ou não puderam ser verificadas; os detalhes estão abaixo"
+  ja: "%{count} 個のチェックサムが一致しないか確認できませんでした。詳細は以下です"
+  ru: "Контрольные суммы (%{count}) не совпадают или их не удалось проверить; подробности ниже"
+  fr: "%{count} sommes de contrôle ne correspondent pas ou n'ont pas pu être vérifiées ; les détails sont ci-dessous"
+  ko: "체크섬 %{count}개가 일치하지 않거나 확인할 수 없습니다. 자세한 내용은 아래에 있습니다"
+checksum.cancelled:
+  en: Checksums cancelled
+  zh-TW: 已取消校驗
+  zh-CN: 已取消校验和
+  de: Prüfsummen abgebrochen
+  es: Sumas de comprobación canceladas
+  pt-BR: Somas de verificação canceladas
+  ja: チェックサムを中止しました
+  ru: "Проверка контрольных сумм отменена"
+  fr: "Sommes de contrôle annulées"
+  ko: "체크섬 작업을 취소했습니다"
+checksum.no_files:
+  en: Select files to take checksums of
+  zh-TW: 請選取要計算校驗碼的檔案
+  zh-CN: 请选择要计算校验和的文件
+  de: Wählen Sie Dateien, deren Prüfsummen berechnet werden sollen
+  es: Seleccione los archivos de los que tomar sumas de comprobación
+  pt-BR: Selecione os arquivos para calcular as somas de verificação
+  ja: チェックサムを計算するファイルを選択してください
+  ru: "Выберите файлы, для которых нужны контрольные суммы"
+  fr: "Sélectionnez les fichiers dont calculer les sommes de contrôle"
+  ko: "체크섬을 계산할 파일을 선택하세요"
+checksum.no_list:
+  en: "No checksum list on the clipboard: copy one, or select a .sha256, .sha1 or .md5 file"
+  zh-TW: "剪貼簿上沒有校驗碼清單：請先複製，或選取 .sha256、.sha1 或 .md5 檔案"
+  zh-CN: "剪贴板中没有校验和列表：请先复制，或选择 .sha256、.sha1 或 .md5 文件"
+  de: "Keine Prüfsummenliste in der Zwischenablage: eine kopieren oder eine .sha256-, .sha1- oder .md5-Datei auswählen"
+  es: "No hay ninguna lista de sumas en el portapapeles: cópiela o seleccione un archivo .sha256, .sha1 o .md5"
+  pt-BR: "Não há uma lista de somas na área de transferência: copie uma ou selecione um arquivo .sha256, .sha1 ou .md5"
+  ja: "クリップボードにチェックサム一覧がありません。コピーするか、.sha256、.sha1、.md5 ファイルを選択してください"
+  ru: "В буфере обмена нет списка контрольных сумм: скопируйте его или выберите файл .sha256, .sha1 или .md5"
+  fr: "Aucune liste de sommes de contrôle dans le presse-papiers : copiez-en une ou sélectionnez un fichier .sha256, .sha1 ou .md5"
+  ko: "클립보드에 체크섬 목록이 없습니다. 복사하거나 .sha256, .sha1, .md5 파일을 선택하세요"
+checksum.no_lines:
+  en: No checksums found in the list
+  zh-TW: 清單中找不到校驗碼
+  zh-CN: 列表中找不到校验和
+  de: In der Liste wurden keine Prüfsummen gefunden
+  es: No se encontraron sumas de comprobación en la lista
+  pt-BR: Nenhuma soma de verificação encontrada na lista
+  ja: 一覧にチェックサムが見つかりません
+  ru: "В списке нет контрольных сумм"
+  fr: "Aucune somme de contrôle trouvée dans la liste"
+  ko: "목록에서 체크섬을 찾지 못했습니다"
+checksum.list_unreadable:
+  en: "Couldn't read %{name}: %{error}"
+  zh-TW: "無法讀取 %{name}：%{error}"
+  zh-CN: "无法读取 %{name}：%{error}"
+  de: "%{name} konnte nicht gelesen werden: %{error}"
+  es: "No se pudo leer %{name}: %{error}"
+  pt-BR: "Não foi possível ler %{name}: %{error}"
+  ja: "%{name} を読み取れませんでした: %{error}"
+  ru: "Не удалось прочитать %{name}: %{error}"
+  fr: "Impossible de lire %{name} : %{error}"
+  ko: "%{name}을(를) 읽을 수 없습니다: %{error}"
+checksum.real_files:
+  en: Checksums need files on this PC, not inside an archive
+  zh-TW: 校驗碼需要本機上的檔案，不能是壓縮檔內的項目
+  zh-CN: 校验和需要本机上的文件，不能是压缩包内的项目
+  de: Prüfsummen brauchen Dateien auf diesem PC, keine in einem Archiv
+  es: Las sumas de comprobación necesitan archivos de este PC, no de dentro de un archivo comprimido
+  pt-BR: As somas de verificação precisam de arquivos neste PC, não dentro de um arquivo compactado
+  ja: チェックサムにはこの PC 上のファイルが必要です。アーカイブ内の項目は使えません
+  ru: "Для контрольных сумм нужны файлы на этом ПК, а не внутри архива"
+  fr: "Les sommes de contrôle nécessitent des fichiers de ce PC, pas d'une archive"
+  ko: "체크섬은 압축 파일 내부가 아닌 이 PC의 파일에 사용할 수 있습니다"
+checksum.missing:
+  en: "“%{name}” isn't in the folder"
+  zh-TW: "資料夾中沒有「%{name}」"
+  zh-CN: "文件夹中没有“%{name}”"
+  de: "„%{name}“ ist nicht im Ordner"
+  es: "“%{name}” no está en la carpeta"
+  pt-BR: "“%{name}” não está na pasta"
+  ja: "「%{name}」がフォルダーにありません"
+  ru: "«%{name}» нет в папке"
+  fr: "« %{name} » n'est pas dans le dossier"
+  ko: "폴더에 “%{name}”이(가) 없습니다"
+checksum.mismatch:
+  en: "“%{name}”: expected %{expected}, got %{got}"
+  zh-TW: "「%{name}」：預期 %{expected}，實際 %{got}"
+  zh-CN: "“%{name}”：预期 %{expected}，实际 %{got}"
+  de: "„%{name}“: erwartet %{expected}, erhalten %{got}"
+  es: "“%{name}”: se esperaba %{expected}, se obtuvo %{got}"
+  pt-BR: "“%{name}”: esperado %{expected}, obtido %{got}"
+  ja: "「%{name}」: 期待 %{expected}、実際 %{got}"
+  ru: "«%{name}»: ожидалось %{expected}, получено %{got}"
+  fr: "« %{name} » : attendu %{expected}, obtenu %{got}"
+  ko: "“%{name}”: 예상 %{expected}, 실제 %{got}"
+checksum.unreadable:
+  en: "“%{name}”: %{error}"
+  zh-TW: "「%{name}」：%{error}"
+  zh-CN: "“%{name}”：%{error}"
+  de: "„%{name}“: %{error}"
+  es: "“%{name}”: %{error}"
+  pt-BR: "“%{name}”: %{error}"
+  ja: "「%{name}」: %{error}"
+  ru: "«%{name}»: %{error}"
+  fr: "« %{name} » : %{error}"
+  ko: "“%{name}”: %{error}"
+checksum.outside:
+  en: "“%{name}” is outside “%{base}”"
+  zh-TW: "「%{name}」在「%{base}」之外"
+  zh-CN: "“%{name}”在“%{base}”之外"
+  de: "„%{name}“ liegt außerhalb von „%{base}“"
+  es: "“%{name}” está fuera de “%{base}”"
+  pt-BR: "“%{name}” está fora de “%{base}”"
+  ja: "「%{name}」は「%{base}」の外にあります"
+  ru: "«%{name}» находится вне «%{base}»"
+  fr: "« %{name} » est en dehors de « %{base} »"
+  ko: "“%{name}”이(가) “%{base}” 밖에 있습니다"
+checksum.is_folder:
+  en: "“%{name}” is a folder"
+  zh-TW: "「%{name}」是資料夾"
+  zh-CN: "“%{name}”是文件夹"
+  de: "„%{name}“ ist ein Ordner"
+  es: "“%{name}” es una carpeta"
+  pt-BR: "“%{name}” é uma pasta"
+  ja: "「%{name}」はフォルダーです"
+  ru: "«%{name}» — папка"
+  fr: "« %{name} » est un dossier"
+  ko: "“%{name}”은(는) 폴더입니다"
+phone.import_where:
+  en: "Open a folder on a phone to import its photos and videos"
+  zh-TW: "請先開啟手機上的資料夾，再匯入其中的相片與影片"
+  zh-CN: "请先打开手机上的文件夹，再导入其中的照片和视频"
+  de: "Öffnen Sie einen Ordner auf einem Telefon, um seine Fotos und Videos zu importieren"
+  es: "Abra una carpeta de un teléfono para importar sus fotos y vídeos"
+  pt-BR: "Abra uma pasta de um telefone para importar as fotos e os vídeos dela"
+  ja: "スマートフォンのフォルダーを開いてから、その写真と動画をインポートしてください"
+  ru: "Откройте папку на телефоне, чтобы импортировать из нее фото и видео"
+  fr: "Ouvrez un dossier sur un téléphone pour importer ses photos et vidéos"
+  ko: "휴대폰의 폴더를 연 뒤 사진과 동영상을 가져오세요"
+phone.import_no_pictures:
+  en: "There is no Pictures folder to import into"
+  zh-TW: "沒有可匯入的 [圖片] 資料夾"
+  zh-CN: "没有可导入的“图片”文件夹"
+  de: "Es gibt keinen Ordner „Bilder“, in den importiert werden kann"
+  es: "No hay ninguna carpeta Imágenes en la que importar"
+  pt-BR: "Não há uma pasta Imagens para importar"
+  ja: "インポート先の [ピクチャ] フォルダーがありません"
+  ru: "Нет папки «Изображения» для импорта"
+  fr: "Il n'y a pas de dossier Images où importer"
+  ko: "가져올 [사진] 폴더가 없습니다"
+phone.import_done:
+  en: "Imported %{count} photos and videos into %{dest}"
+  zh-TW: "已將 %{count} 個相片與影片匯入 %{dest}"
+  zh-CN: "已将 %{count} 个照片和视频导入 %{dest}"
+  de: "%{count} Fotos und Videos nach %{dest} importiert"
+  es: "Se importaron %{count} fotos y vídeos a %{dest}"
+  pt-BR: "%{count} fotos e vídeos importados para %{dest}"
+  ja: "%{count} 個の写真と動画を %{dest} にインポートしました"
+  ru: "Импортировано фото и видео (%{count}) в %{dest}"
+  fr: "%{count} photos et vidéos importées dans %{dest}"
+  ko: "사진 및 동영상 %{count}개를 %{dest}(으)로 가져왔습니다"
+phone.import_skipped:
+  en: "%{count} were already there"
+  zh-TW: "其中 %{count} 個已存在"
+  zh-CN: "其中 %{count} 个已存在"
+  de: "%{count} waren bereits vorhanden"
+  es: "%{count} ya estaban allí"
+  pt-BR: "%{count} já estavam lá"
+  ja: "%{count} 個は既にありました"
+  ru: "%{count} уже были на месте"
+  fr: "%{count} étaient déjà présents"
+  ko: "%{count}개는 이미 있었습니다"
+phone.import_failed:
+  en: "%{count} could not be imported"
+  zh-TW: "%{count} 個無法匯入"
+  zh-CN: "%{count} 个无法导入"
+  de: "%{count} konnten nicht importiert werden"
+  es: "%{count} no se pudieron importar"
+  pt-BR: "%{count} não puderam ser importados"
+  ja: "%{count} 個をインポートできませんでした"
+  ru: "Не удалось импортировать: %{count}"
+  fr: "%{count} n'ont pas pu être importés"
+  ko: "%{count}개를 가져오지 못했습니다"
+phone.import_stopped:
+  en: "Import stopped: %{count} photos and videos were copied"
+  zh-TW: "匯入已停止：已複製 %{count} 個相片與影片"
+  zh-CN: "导入已停止：已复制 %{count} 个照片和视频"
+  de: "Import abgebrochen: %{count} Fotos und Videos wurden kopiert"
+  es: "Importación detenida: se copiaron %{count} fotos y vídeos"
+  pt-BR: "Importação interrompida: %{count} fotos e vídeos foram copiados"
+  ja: "インポートを停止しました。%{count} 個の写真と動画をコピーしました"
+  ru: "Импорт остановлен: скопировано фото и видео: %{count}"
+  fr: "Importation arrêtée : %{count} photos et vidéos ont été copiées"
+  ko: "가져오기를 중지했습니다. 사진 및 동영상 %{count}개를 복사했습니다"
 eject.done:
   en: "%{name} can be safely removed"
   zh-TW: 可以安全地移除 %{name} 了

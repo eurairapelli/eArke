@@ -1,4 +1,4 @@
-//! File operations: copy, cut, paste, delete, rename, new folder.
+﻿//! File operations: copy, cut, paste, delete, rename, new folder.
 //!
 //! The UI thread only decides what to do and handles the result. The work itself
 //! (IFileOperation, system clipboard) always runs on a background thread through `Shell`.
@@ -19,11 +19,13 @@ use gpui::{
 };
 
 use super::dnd::Writable;
-use super::{AppEvent, Explorer, spawn_thread};
+use super::{AppEvent, BatchRename, Explorer, FindDuplicates, ImportPhotos, spawn_thread};
+use crate::checksums::ChecksumAction;
 use crate::finish_first::deliver;
 use crate::shell::WindowRef;
 use crate::shell::{
-    ClipboardFiles, FileOp, Landing, OpOutcome, OpProgress, Placed, SettledOp, ShellError, Undo,
+    ClipboardFiles, FailureList, FileOp, Landing, OpOutcome, OpProgress, Placed, SettledOp,
+    ShellError, Undo,
 };
 use crate::text_input::{InputEvent, TextInput};
 
@@ -250,7 +252,7 @@ pub(crate) struct Renaming {
     /// Why the typed name can't be used, shown right under the box like Explorer's balloon.
     /// Set while typing for problems more typing can't fix, and by Enter for everything else.
     pub(crate) problem: Option<NameError>,
-    /// A file just made by "New file…": the whole name is typed over, so a new extension is what
+    /// A file just made by "New fileâ€¦": the whole name is typed over, so a new extension is what
     /// the user asked for and isn't confirmed.
     pub(crate) fresh: bool,
     /// The extension left out of the box while "Show file extensions" is off (`.docx`, with its
@@ -294,7 +296,7 @@ pub(crate) struct OpFollowUp {
     /// Select them only if the selection still points at them: another item clicked meanwhile
     /// keeps the selection (a rename, #874).
     select_if_still: bool,
-    /// Start renaming once this item appears (new folder); `true`: a file from "New file…", whose
+    /// Start renaming once this item appears (new folder); `true`: a file from "New fileâ€¦", whose
     /// whole name is selected.
     rename: Option<(Arc<str>, bool)>,
     /// After delete: deleted names and the old cursor index. Once they leave the list, select the
@@ -364,12 +366,12 @@ pub(crate) enum NewItem {
     Folder,
     /// "New text document": `New Text Document.txt`, renamed with the stem selected.
     TextFile,
-    /// "New file…" on a folder: the same file, renamed with the whole name selected so any name
+    /// "New fileâ€¦" on a folder: the same file, renamed with the whole name selected so any name
     /// and extension can be typed.
     File,
 }
 
-/// "New folder…" / "New file…" on a folder item, waiting for that folder to be listed.
+/// "New folderâ€¦" / "New fileâ€¦" on a folder item, waiting for that folder to be listed.
 pub(crate) struct PendingCreate {
     kind: NewItem,
     /// The folder to create in.
@@ -408,18 +410,18 @@ impl Running {
 }
 
 /// What file operations wait to see in the listing: an item to rename once it shows up (a new
-/// folder or file, a finished archive), a "New folder…" on a folder item waiting for that
+/// folder or file, a finished archive), a "New folderâ€¦" on a folder item waiting for that
 /// folder's listing, and deleted items to be gone before the one at their place is selected.
 /// Only this module reads it; going to another folder forgets it all, and Compress names its
 /// archive.
 pub(super) struct Awaited {
     /// After creating an item, start renaming it once it shows up in the list (`true`: whole name
     /// selected, see [`NewItem::File`]).
-    rename_when_appears: Option<(Arc<str>, bool)>,
+    pub(super) rename_when_appears: Option<(Arc<str>, bool)>,
     /// A finished compression's archive: renamed once it is listed, unless the user is typing
     /// somewhere else by then (#409).
     rename_after_compress: Option<Arc<str>>,
-    /// "New folder…" / "New file…" on a folder item, waiting for that folder's listing.
+    /// "New folderâ€¦" / "New fileâ€¦" on a folder item, waiting for that folder's listing.
     create: Option<PendingCreate>,
     /// After delete, wait for the items to disappear, then select the item at the old position.
     reselect: Option<(Vec<Arc<str>>, usize)>,
@@ -1063,6 +1065,45 @@ impl Explorer {
         .detach();
     }
 }
+/// Copying or moving to a phone's root: the storages to choose from, waiting for the dialog
+/// (asked during render, once no other dialog is open).
+pub(crate) struct PhoneStorageAsk {
+    /// The copy or move, with its destination still the root.
+    pub(crate) op: FileOp,
+    pub(crate) follow: OpFollowUp,
+    pub(crate) root: arke_core::remote::RemoteUrl,
+    /// The storages the phone lists, by the names it shows.
+    pub(crate) storages: Vec<String>,
+    /// The storage the keyboard is on, and the one the dialog starts on.
+    pub(crate) selected: usize,
+}
+
+impl PhoneStorageAsk {
+    /// Where the chosen storage puts the items.
+    pub(crate) fn chosen_dest(&self) -> Option<PathBuf> {
+        self.storages
+            .get(self.selected)
+            .map(|name| self.root.join(name).to_path())
+    }
+}
+
+/// A copy or move to a phone's root, whose storages must be chosen first.
+fn phone_root(op: &FileOp) -> Option<arke_core::remote::RemoteUrl> {
+    let (FileOp::Copy { dest, .. } | FileOp::Move { dest, .. }) = op else {
+        return None;
+    };
+    let url = arke_core::remote::RemoteUrl::from_path(dest)?;
+    (url.scheme.is_mtp() && url.path == "/").then_some(url)
+}
+
+/// `op` with its destination changed to `dest`.
+pub(crate) fn into_dest(op: FileOp, dest: PathBuf) -> FileOp {
+    match op {
+        FileOp::Copy { sources, .. } => FileOp::Copy { sources, dest },
+        FileOp::Move { sources, .. } => FileOp::Move { sources, dest },
+        op => op,
+    }
+}
 
 /// Folders whose changes never reach the watcher: SFTP/WebDAV servers and WSL's 9P share. After
 /// an operation of Arke's own the list is read again (local disks and SMB deliver events).
@@ -1247,7 +1288,7 @@ impl Explorer {
             .collect()
     }
 
-    // ───────────────────────── Clipboard ─────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Clipboard â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// Ctrl+C: the text selected in the preview while there is some (#273), else the files.
     pub(super) fn copy_files(&mut self, _: &CopyFiles, _: &mut Window, cx: &mut Context<Self>) {
@@ -1263,6 +1304,10 @@ impl Explorer {
 
     /// Puts the selected files on the clipboard, to be moved (`cut`) or copied.
     pub(super) fn put_on_clipboard(&mut self, cut: bool, cx: &mut Context<Self>) {
+        if self.archive.is_some() {
+            self.copy_archive_entries(cut, cx);
+            return;
+        }
         let targets = self.selected_targets();
         if targets.is_empty() {
             return;
@@ -1375,6 +1420,10 @@ impl Explorer {
     }
 
     pub(super) fn paste_files(&mut self, _: &PasteFiles, _: &mut Window, cx: &mut Context<Self>) {
+        if self.archive.is_some() {
+            self.paste_into_archive(cx);
+            return;
+        }
         let Some(dest) = self.current_path().map(PathBuf::from) else {
             return;
         };
@@ -1607,7 +1656,7 @@ impl Explorer {
         cx.notify();
     }
 
-    // ───────────────────────── Dual pane ─────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Dual pane â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// Alt+C: copy to the other pane.
     pub(super) fn copy_to_peer(
@@ -1768,7 +1817,7 @@ impl Explorer {
         cx.notify();
     }
 
-    // ───────────────────────── Delete ─────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Delete â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     pub(super) fn delete_files(
         &mut self,
@@ -1789,6 +1838,10 @@ impl Explorer {
     }
 
     fn delete(&mut self, recycle: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.archive.is_some() {
+            self.delete_archive(window, cx);
+            return;
+        }
         let targets = self.selected_targets();
         if targets.is_empty() {
             return;
@@ -1816,7 +1869,7 @@ impl Explorer {
 
     /// Recycles or deletes `paths`; `reselect` is the selection's names and the cursor, for the
     /// list to select what takes their place.
-    fn delete_paths(
+    pub(super) fn delete_paths(
         &mut self,
         paths: Vec<PathBuf>,
         recycle: bool,
@@ -1899,7 +1952,7 @@ impl Explorer {
         }
     }
 
-    // ───────────────────────── Rename and new folder ─────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Rename and new folder â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     pub(super) fn rename_file(
         &mut self,
@@ -1907,6 +1960,22 @@ impl Explorer {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.archive.is_some() {
+            if self.editable_zip().is_none() {
+                self.archive_read_only(cx);
+                return;
+            }
+            if self.search.mode {
+                return;
+            }
+            let name = self
+                .cursor
+                .and_then(|ix| self.view()?.get(ix).map(|e| Arc::clone(&e.name)));
+            if let Some(name) = name {
+                self.start_rename(name, window, cx);
+            }
+            return;
+        }
         if self.search.mode {
             return;
         }
@@ -1949,7 +2018,7 @@ impl Explorer {
         self.start_rename_as(name, false, window, cx);
     }
 
-    /// `fresh`: a file just made by "New file…": the whole name is selected, extension and all.
+    /// `fresh`: a file just made by "New fileâ€¦": the whole name is selected, extension and all.
     fn start_rename_as(
         &mut self,
         name: Arc<str>,
@@ -2107,6 +2176,10 @@ impl Explorer {
     /// one isn't selected afterwards, which would take the selection from it. Returns whether the
     /// name was taken (sent, or left as it was); `false` when the box stays open or waits for
     /// the extension question.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the box's text, the name checks, and a zip's own rename"
+    )]
     fn commit_rename_inner(
         &mut self,
         moving_on: bool,
@@ -2170,6 +2243,10 @@ impl Explorer {
             return false;
         }
         focus_list(window, cx);
+        if self.archive.is_some() {
+            self.commit_archive_rename(&renaming.name, &new_name, cx);
+            return true;
+        }
         let Some(dir) = self.current_path().map(PathBuf::from) else {
             return false;
         };
@@ -2330,6 +2407,14 @@ impl Explorer {
     /// Creates a new folder or file in the folder shown (`row: None`) or in the expanded tree
     /// folder `row`, picking a name not taken there, then starts renaming it once it appears.
     fn create_new(&mut self, kind: NewItem, row: Option<&Arc<str>>, cx: &mut Context<Self>) {
+        if self.archive.is_some() {
+            if kind == NewItem::Folder {
+                self.new_archive_folder(cx);
+            } else {
+                self.archive_read_only(cx);
+            }
+            return;
+        }
         let Some(shown) = self.current_path().map(Path::to_path_buf) else {
             return;
         };
@@ -2371,7 +2456,7 @@ impl Explorer {
         self.run_op(op, follow, cx);
     }
 
-    /// "New folder…" / "New file…" on a folder item: creates it inside that folder. In the tree
+    /// "New folderâ€¦" / "New fileâ€¦" on a folder item: creates it inside that folder. In the tree
     /// the folder opens in place and the new row is renamed there; elsewhere the folder is opened
     /// first, like Explorer's new items. Waits for the folder's listing so the name is free.
     pub(super) fn new_item_in(&mut self, kind: NewItem, dir: &Path, cx: &mut Context<Self>) {
@@ -2631,7 +2716,7 @@ impl Explorer {
         }
     }
 
-    // ───────────────────────── Undo ─────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Undo â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// Ctrl+Z: undoes the last file operation from any tab. Restored items in the current folder
     /// get selected.
@@ -2720,7 +2805,7 @@ impl Explorer {
         cx.notify();
     }
 
-    // ───────────────────────── Execution and results ─────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Execution and results â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// Starts tracking an operation's progress (drawn by Arke instead of the Windows progress
     /// dialog).
@@ -2982,6 +3067,31 @@ impl Explorer {
     }
 
     pub(crate) fn run_op(&mut self, op: FileOp, follow: OpFollowUp, cx: &mut Context<Self>) {
+        // A phone's root holds storages, not files: ask which one, then run the copy or move
+        // there. Reading the storages goes to the phone, so it happens off the UI thread.
+        if let Some(root) = phone_root(&op) {
+            let remotes = Arc::clone(&self.services.remotes);
+            let tx = self.events_tx.clone();
+            spawn_thread("phone-storages", move || {
+                let result = remotes
+                    .list(&root)
+                    .map(|entries| {
+                        entries
+                            .into_iter()
+                            .filter(arke_core::Entry::is_dir_like)
+                            .map(|entry| entry.name.to_string())
+                            .collect::<Vec<_>>()
+                    })
+                    .map_err(|err| err.to_string());
+                let _ = tx.send(AppEvent::PhoneStorages {
+                    op,
+                    follow: Box::new(follow),
+                    root,
+                    result,
+                });
+            });
+            return;
+        }
         let env = self.job_env(false, cx);
         let tx = self.events_tx.clone();
         self.running.start();
@@ -3067,6 +3177,422 @@ impl Explorer {
         }
     }
 
+    // ───────────────────────── Batch rename ─────────────────────────
+
+    /// Runs the renames the batch rename dialog planned, as one operation with one undo, and
+    /// selects the new names.
+    pub(super) fn run_batch_rename(
+        &mut self,
+        folder: PathBuf,
+        items: Vec<(PathBuf, String)>,
+        cx: &mut Context<Self>,
+    ) {
+        let select: Vec<Arc<str>> = items
+            .iter()
+            .map(|(_, name)| Arc::<str>::from(name.as_str()))
+            .collect();
+        self.selection.select_names(select.clone());
+        self.scroll_to_cursor = Some(ScrollStrategy::Nearest);
+        let follow = OpFollowUp {
+            dest: Some(folder),
+            select,
+            ..OpFollowUp::default()
+        };
+        self.run_op(FileOp::RenameMany { items }, follow, cx);
+    }
+
+    pub(super) fn batch_rename_action(
+        &mut self,
+        _: &BatchRename,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.start_batch_rename(window, cx);
+    }
+
+    // ───────────────────────── Duplicate files ─────────────────────────
+
+    pub(super) fn find_duplicates(
+        &mut self,
+        _: &FindDuplicates,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.start_duplicate_scan(window, cx);
+    }
+
+    /// Scans the folder shown, folders and all, for files with the same name, size and content.
+    /// The dialog opens at once; the scan fills it in the background, with Cancel.
+    pub(crate) fn start_duplicate_scan(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.archive.is_some() {
+            self.notice.text = Some(t!("duplicates.real_files").into_owned());
+            cx.notify();
+            return;
+        }
+        if self.search.mode {
+            return;
+        }
+        let Some(root) = self.current_path().map(Path::to_path_buf) else {
+            return;
+        };
+        let fs = Arc::clone(&self.services.fs);
+        let tx = self.events_tx.clone();
+        self.running.start();
+        let (job, progress) = self.track_op("op.find_duplicates", None, true, cx);
+        let focus = cx.focus_handle();
+        self.dup_dialog = Some(super::duplicates::DialogState {
+            groups: Vec::new(),
+            keep: Vec::new(),
+            focus,
+            scanning: true,
+            scanned: 0,
+            hardlinks: 0,
+            cancelled: false,
+        });
+        if let Some(state) = self.dup_dialog.as_ref() {
+            window.focus(&state.focus, cx);
+        }
+        spawn_thread("duplicates", move || {
+            let result = crate::duplicates::scan(fs.as_ref(), &root, &progress);
+            let _ = tx.send(AppEvent::DuplicatesFound { job, result });
+        });
+    }
+
+    pub(super) fn duplicates_done(
+        &mut self,
+        job: Option<u64>,
+        result: Result<crate::duplicates::Scan, String>,
+        cx: &mut Context<Self>,
+    ) {
+        self.running.finish();
+        if let Some(id) = job {
+            let done: Result<OpOutcome, ShellError> = Ok(OpOutcome::Done);
+            crate::op_center::OpCenter::finish(cx, id, "op.find_duplicates", &done);
+        }
+        match result {
+            Ok(scan) => {
+                if let Some(state) = self.dup_dialog.as_mut() {
+                    state.scanning = false;
+                    state.scanned = scan.scanned;
+                    state.hardlinks = scan.hardlinks;
+                    state.cancelled = scan.cancelled;
+                    state.keep = vec![0; scan.groups.len()];
+                    state.groups = scan.groups;
+                }
+            }
+            Err(error) => {
+                self.dup_dialog = None;
+                self.error = Some(error);
+            }
+        }
+        cx.notify();
+    }
+
+    /// Deletes the copies picked out in the duplicates dialog (every one but the kept one).
+    pub(super) fn delete_duplicates(
+        &mut self,
+        paths: Vec<PathBuf>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.delete_paths(paths, true, None, window, cx);
+    }
+
+    // ───────────────────────── Checksums ─────────────────────────
+
+    /// Most a checksum file may hold; a longer one is refused rather than read into memory.
+    const CHECKSUM_LIST_MAX: u64 = 16 * 1024 * 1024;
+
+    /// Copies the selection's hashes, or checks a list against them.
+    pub(super) fn checksums(&mut self, action: ChecksumAction, cx: &mut Context<Self>) {
+        if self.archive.is_some() {
+            self.notice.text = Some(t!("checksum.real_files").into_owned());
+            cx.notify();
+            return;
+        }
+        let Some(base) = self.current_path().map(Path::to_path_buf) else {
+            return;
+        };
+        let view = self.view();
+        let selected: Vec<PathBuf> = self
+            .selected_targets()
+            .into_iter()
+            .filter(|(_, name)| {
+                view.as_ref().is_some_and(|entries| {
+                    entries
+                        .iter()
+                        .find(|entry| entry.name == *name)
+                        .is_some_and(|entry| !entry.is_dir_like())
+                })
+            })
+            .map(|(path, _)| path)
+            .collect();
+        if action == ChecksumAction::Verify {
+            self.verify_checksums(base, selected, cx);
+            return;
+        }
+        let Some(algorithm) = action.algorithm() else {
+            return;
+        };
+        if selected.is_empty() {
+            self.notice.text = Some(t!("checksum.no_files").into_owned());
+            cx.notify();
+            return;
+        }
+        let fs = Arc::clone(&self.services.fs);
+        let shell = Arc::clone(&self.services.shell);
+        let tx = self.events_tx.clone();
+        self.running.start();
+        let (job, progress) = self.track_op("op.checksum", None, true, cx);
+        spawn_thread("checksums", move || {
+            let hashed = crate::checksums::hash_paths(fs.as_ref(), &selected, algorithm, &progress);
+            let result = if hashed.cancelled {
+                Ok(crate::checksums::Outcome::Cancelled)
+            } else {
+                let (text, files, failed) = crate::checksums::copied_text(&hashed.hashes);
+                shell
+                    .set_clipboard_text(&text)
+                    .map(|()| crate::checksums::Outcome::Copied { files, failed })
+                    .map_err(|error| error.to_string())
+            };
+            let _ = tx.send(AppEvent::ChecksumsDone { job, result });
+        });
+    }
+
+    /// Checks the selected list file (or the clipboard's list) against the files it names. A
+    /// selected `.sha256`, `.sha1` or `.md5` file is read; otherwise the clipboard is, and names
+    /// are looked for in the folder shown.
+    fn verify_checksums(&mut self, base: PathBuf, selected: Vec<PathBuf>, cx: &mut Context<Self>) {
+        let list_file = selected.into_iter().find(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .and_then(crate::checksums::algorithm_for_name)
+                .is_some()
+        });
+        let (base, algorithm) = match &list_file {
+            Some(file) => (
+                file.parent().map_or(base, Path::to_path_buf),
+                file.file_name()
+                    .and_then(|name| name.to_str())
+                    .and_then(crate::checksums::algorithm_for_name),
+            ),
+            None => (base, None),
+        };
+        let fs = Arc::clone(&self.services.fs);
+        let shell = Arc::clone(&self.services.shell);
+        let tx = self.events_tx.clone();
+        self.running.start();
+        let (job, progress) = self.track_op("op.checksum", None, true, cx);
+        spawn_thread("checksums-verify", move || {
+            let result = (|| {
+                let text = match &list_file {
+                    Some(file) => {
+                        let bytes = fs.read(file, Self::CHECKSUM_LIST_MAX).map_err(|error| {
+                            t!(
+                                "checksum.list_unreadable",
+                                name = file.display().to_string(),
+                                error = error.to_string()
+                            )
+                            .into_owned()
+                        })?;
+                        String::from_utf8_lossy(&bytes).into_owned()
+                    }
+                    None => match shell.clipboard_data() {
+                        Ok(Some(crate::shell::ClipboardData::Text(text))) => text,
+                        Ok(_) => return Err(t!("checksum.no_list").into_owned()),
+                        Err(error) => return Err(error.to_string()),
+                    },
+                };
+                let lines = crate::checksums::parse_list(&text);
+                let Some(first) = lines.first() else {
+                    return Err(t!("checksum.no_lines").into_owned());
+                };
+                let algorithm = algorithm
+                    .or_else(|| crate::checksums::algorithm_of_hash(&first.hash))
+                    .unwrap_or(crate::properties::hash::HashAlgorithm::Sha256);
+                let report =
+                    crate::checksums::verify(fs.as_ref(), &base, &lines, algorithm, &progress);
+                Ok(crate::checksums::Outcome::Verified(report))
+            })();
+            let _ = tx.send(AppEvent::ChecksumsDone { job, result });
+        });
+        let _ = cx;
+    }
+
+    pub(super) fn checksums_done(
+        &mut self,
+        job: Option<u64>,
+        result: Result<crate::checksums::Outcome, String>,
+        cx: &mut Context<Self>,
+    ) {
+        self.running.finish();
+        if let Some(id) = job {
+            let done: Result<OpOutcome, ShellError> = Ok(OpOutcome::Done);
+            crate::op_center::OpCenter::finish(cx, id, "op.checksum", &done);
+        }
+        self.error = None;
+        self.error_failures = None;
+        self.error_action = None;
+        match result {
+            Ok(crate::checksums::Outcome::Copied { files, failed }) => {
+                let mut text = match files {
+                    1 => t!("checksum.copied_one").into_owned(),
+                    count => t!(
+                        "checksum.copied_many",
+                        count = arke_core::format::format_count(count)
+                    )
+                    .into_owned(),
+                };
+                if failed > 0 {
+                    text.push(' ');
+                    text.push_str(&t!(
+                        "checksum.read_failed",
+                        count = arke_core::format::format_count(failed)
+                    ));
+                }
+                self.notice.text = Some(text);
+            }
+            Ok(crate::checksums::Outcome::Verified(report)) => {
+                if report.problems.is_empty() {
+                    self.notice.text = Some(
+                        t!(
+                            "checksum.match",
+                            count = arke_core::format::format_count(report.checked)
+                        )
+                        .into_owned(),
+                    );
+                } else {
+                    let text = if report.problems.len() == 1 {
+                        t!("checksum.bad_one").into_owned()
+                    } else {
+                        t!(
+                            "checksum.bad_many",
+                            count = arke_core::format::format_count(report.problems.len()),
+                            total = arke_core::format::format_count(report.checked)
+                        )
+                        .into_owned()
+                    };
+                    self.error_failures = Some((
+                        text.clone(),
+                        FailureList {
+                            lines: report.problems.into(),
+                            open: false,
+                        },
+                    ));
+                    self.error = Some(text);
+                }
+            }
+            Ok(crate::checksums::Outcome::Cancelled) => {
+                self.notice.text = Some(t!("checksum.cancelled").into_owned());
+            }
+            Err(error) => self.error = Some(error),
+        }
+        cx.notify();
+    }
+
+    // ───────────────────────── Phone import ─────────────────────────
+
+    pub(super) fn import_photos(
+        &mut self,
+        _: &ImportPhotos,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.start_phone_import(cx);
+    }
+
+    /// Copies the photos and videos of the phone folder shown (or selected) into
+    /// `Pictures\Phone\<year>\<month>`, in the background, with Cancel in the operation center.
+    pub(super) fn start_phone_import(&mut self, cx: &mut Context<Self>) {
+        let phone = |path: &Path| {
+            arke_core::remote::RemoteUrl::from_path(path).is_some_and(|url| url.scheme.is_mtp())
+        };
+        let sources: Vec<PathBuf> =
+            if let Some(here) = self.current_path().filter(|path| phone(path)) {
+                vec![here.to_path_buf()]
+            } else {
+                let dirs: HashSet<Arc<str>> = self.view().map_or_else(HashSet::new, |view| {
+                    view.iter()
+                        .filter(|entry| entry.is_dir_like())
+                        .map(|entry| Arc::clone(&entry.name))
+                        .collect()
+                });
+                self.selected_targets()
+                    .into_iter()
+                    .filter(|(path, name)| dirs.contains(name) && phone(path))
+                    .map(|(path, _)| path)
+                    .collect()
+            };
+        if sources.is_empty() {
+            self.notice.text = Some(t!("phone.import_where").into_owned());
+            cx.notify();
+            return;
+        }
+        let Some(pictures) = crate::platform::sys::pictures_folder() else {
+            self.notice.text = Some(t!("phone.import_no_pictures").into_owned());
+            cx.notify();
+            return;
+        };
+        let dest = pictures.join("Phone");
+        let remotes = Arc::clone(&self.services.remotes);
+        let tx = self.events_tx.clone();
+        self.running.start();
+        let (job, progress) = self.track_op("op.import", None, true, cx);
+        spawn_thread("phone-import", move || {
+            let result = crate::phone_import::import(&remotes, &sources, &dest, &progress);
+            let _ = tx.send(AppEvent::PhoneImportDone { job, result });
+        });
+    }
+
+    pub(super) fn phone_import_done(
+        &mut self,
+        job: Option<u64>,
+        result: Result<crate::phone_import::ImportSummary, String>,
+        cx: &mut Context<Self>,
+    ) {
+        self.running.finish();
+        if let Some(id) = job {
+            let done: Result<OpOutcome, ShellError> = Ok(OpOutcome::Done);
+            crate::op_center::OpCenter::finish(cx, id, "op.import", &done);
+        }
+        self.refresh_disk_space();
+        match result {
+            Ok(summary) => {
+                let mut text = if summary.cancelled {
+                    t!(
+                        "phone.import_stopped",
+                        count = arke_core::format::format_count(summary.copied)
+                    )
+                    .into_owned()
+                } else {
+                    t!(
+                        "phone.import_done",
+                        count = arke_core::format::format_count(summary.copied),
+                        dest = summary.dest.display().to_string()
+                    )
+                    .into_owned()
+                };
+                if summary.skipped > 0 {
+                    text.push(' ');
+                    text.push_str(&t!(
+                        "phone.import_skipped",
+                        count = arke_core::format::format_count(summary.skipped)
+                    ));
+                }
+                if summary.failed > 0 {
+                    text.push(' ');
+                    text.push_str(&t!(
+                        "phone.import_failed",
+                        count = arke_core::format::format_count(summary.failed)
+                    ));
+                }
+                self.notice.text = Some(text);
+            }
+            Err(error) => self.error = Some(error),
+        }
+        cx.notify();
+    }
+
     #[expect(
         clippy::too_many_lines,
         reason = "one place that settles every finished operation, outcome by outcome"
@@ -3135,6 +3661,31 @@ impl Explorer {
             matches!(result, Ok(OpOutcome::Done)),
             cx,
         );
+        // Tags follow Arke's own renames and moves: the undo record says where each item is now.
+        if matches!(result, Ok(OpOutcome::Done))
+            && matches!(
+                follow.op.as_deref(),
+                Some(FileOp::Rename { .. } | FileOp::RenameMany { .. } | FileOp::Move { .. })
+            )
+            && let Some(Undo::PutBack(items)) = follow.undo.as_ref()
+        {
+            let moved: Vec<(PathBuf, PathBuf)> = items
+                .iter()
+                .filter(|item| !item.now.starts_with("::"))
+                .map(|item| (item.parent.join(&item.name), PathBuf::from(&item.now)))
+                .filter(|(old, new)| old != new)
+                .collect();
+            if !moved.is_empty() {
+                crate::tags::TagStore::global(cx).update(cx, |store, cx| {
+                    for (old, new) in &moved {
+                        store.move_path(old, new);
+                    }
+                    cx.notify();
+                });
+                self.ensure_filtered(cx);
+                cx.notify();
+            }
+        }
         let here = follow.dest.is_none() || follow.dest.as_deref() == self.current_path();
         // Servers and WSL folders send no change notifications (#804): relist to show what the
         // operation changed.
@@ -3343,6 +3894,49 @@ mod tests {
         );
         assert_eq!(batch_names("x", &["", ""]), ["x (1)", "x (2)"]);
         assert_eq!(batch_names("x", &["", ".jpg"]), ["x", "x.jpg"]);
+    }
+
+    /// A copy or move to a phone's root asks for a storage; the chosen one is where the items
+    /// then go. Other folders, and servers, are left alone.
+    #[test]
+    fn a_phone_root_copy_chooses_a_storage() {
+        let copy = FileOp::Copy {
+            sources: vec![PathBuf::from(r"C:\a\b.txt")],
+            dest: PathBuf::from("mtp://phone"),
+        };
+        let root = phone_root(&copy).expect("the phone's root");
+        assert_eq!(root.host, "phone");
+        assert!(
+            phone_root(&FileOp::Move {
+                sources: vec![PathBuf::from(r"C:\a\b.txt")],
+                dest: PathBuf::from("mtp://phone/Internal"),
+            })
+            .is_none()
+        );
+        assert!(
+            phone_root(&FileOp::Copy {
+                sources: vec![PathBuf::from(r"C:\a\b.txt")],
+                dest: PathBuf::from(r"C:\a"),
+            })
+            .is_none()
+        );
+        let ask = PhoneStorageAsk {
+            op: copy,
+            follow: OpFollowUp::default(),
+            root,
+            storages: vec!["Internal".into(), "SD card".into()],
+            selected: 1,
+        };
+        let dest = ask.chosen_dest().expect("the chosen storage");
+        assert_eq!(dest, PathBuf::from("mtp://phone/SD card"));
+        let moved = into_dest(ask.op, dest.clone());
+        assert_eq!(
+            moved,
+            FileOp::Copy {
+                sources: vec![PathBuf::from(r"C:\a\b.txt")],
+                dest,
+            }
+        );
     }
 
     #[test]

@@ -517,6 +517,15 @@ pub(crate) fn folder_with_pictures(pictures: Arc<RenderImage>, size: Pixels) -> 
 /// Layered kind icon: folders are two amber layers, files are white paper, outline and a colored
 /// glyph.
 pub(crate) fn kind_icon(kind: FileKind, size: Pixels) -> AnyElement {
+    kind_icon_in(theme::file_icon_style(), kind, size)
+}
+
+/// [`kind_icon`] drawn in `style`, for the settings previews.
+pub(crate) fn kind_icon_in(
+    style: theme::FileIconStyle,
+    kind: FileKind,
+    size: Pixels,
+) -> AnyElement {
     let layer = |icon: Icon, color: gpui::Rgba| {
         svg()
             .absolute()
@@ -529,29 +538,42 @@ pub(crate) fn kind_icon(kind: FileKind, size: Pixels) -> AnyElement {
     let base = div().relative().size(size).flex_none();
     let small = size <= small_icon();
     if kind == FileKind::Folder {
-        let (back, front) = theme::folder_colors();
-        if small {
-            return base
+        let (back, front) = theme::folder_colors_in(style);
+        return match style {
+            theme::FileIconStyle::Arke | theme::FileIconStyle::Windows11 if small => base
                 .child(layer(Icon::FolderBack, back))
                 .child(layer(Icon::FolderFront, front))
-                .into_any_element();
-        }
-        // Large: a deeper back panel, a sheet of paper peeking out and a lit front flap edge, so
-        // the folder has depth next to thumbnails instead of being a flat block.
-        let (deep, paper, lip) = theme::folder_depth_colors();
-        return base
-            .child(layer(Icon::FolderLgBack, deep))
-            .child(layer(Icon::FolderLgPaper, paper))
-            .child(layer(Icon::FolderLgFront, front))
-            .child(layer(Icon::FolderLgLip, lip))
-            .into_any_element();
+                .into_any_element(),
+            // Large: a deeper back panel, a sheet of paper peeking out and a lit front flap edge,
+            // so the folder has depth next to thumbnails instead of being a flat block.
+            theme::FileIconStyle::Arke => {
+                let (deep, paper, lip) = theme::folder_depth_colors_in(style);
+                base.child(layer(Icon::FolderLgBack, deep))
+                    .child(layer(Icon::FolderLgPaper, paper))
+                    .child(layer(Icon::FolderLgFront, front))
+                    .child(layer(Icon::FolderLgLip, lip))
+                    .into_any_element()
+            }
+            theme::FileIconStyle::Windows10 => base
+                .child(layer(Icon::FolderWinBack, back))
+                .child(layer(Icon::FolderWinFront, front))
+                .into_any_element(),
+            theme::FileIconStyle::Windows11 => base
+                .child(layer(Icon::FolderLgBack, back))
+                .child(layer(Icon::FolderLgFront, front))
+                .into_any_element(),
+            theme::FileIconStyle::Linux => base
+                .child(layer(Icon::FolderLinuxBack, back))
+                .child(layer(Icon::FolderLinuxFront, front))
+                .into_any_element(),
+        };
     }
     let glyph = theme::file_glyph(kind);
     // Small icons: tint the paper with the kind color and enlarge the glyph around its center,
     // staying within the paper.
     let (fill, line) = match glyph {
-        Some((_, color)) if small => theme::small_page_colors(color),
-        _ => theme::page_colors(),
+        Some((_, color)) if small => theme::small_page_colors_in(style, color),
+        _ => theme::page_colors_in(style),
     };
     base.child(layer(Icon::PageFill, fill))
         .child(layer(Icon::PageLine, line))

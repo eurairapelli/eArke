@@ -4,6 +4,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
+use crate::checksums::ChecksumAction;
 use arke_core::archive::{archive_kind, folder_name_for};
 use gpui::{Context, MouseDownEvent, Pixels, Point, Window, point};
 use rust_i18n::t;
@@ -252,8 +253,67 @@ impl Explorer {
         }
     }
 
+    /// The custom commands' menu, opened from a toolbar button: only `commands.json` entries that
+    /// apply to the selection or the folder shown. It avoids the slow Windows shell menu the full
+    /// context menu may load.
+    pub(in crate::explorer) fn open_custom_commands_menu(
+        &mut self,
+        position: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let targets = self.menu_targets();
+        let current = self
+            .current_path()
+            .map(|path| vec![(path.to_path_buf(), true)]);
+        let command_targets: &[(PathBuf, bool)] = if targets.is_empty() {
+            current.as_deref().unwrap_or(&[])
+        } else {
+            targets.as_slice()
+        };
+        let store = crate::custom_commands::CommandStore::global(cx);
+        let entries: Vec<MenuEntry> = store
+            .read(cx)
+            .commands()
+            .iter()
+            .enumerate()
+            .filter(|(_, command)| {
+                !command_targets.is_empty()
+                    && command_targets
+                        .iter()
+                        .all(|(path, is_dir)| command.matches(path, *is_dir))
+            })
+            .map(|(ix, command)| item(command.name.clone(), None, MenuCommand::Custom(ix)))
+            .collect();
+        if entries.is_empty() {
+            return;
+        }
+        let mut menu = self.make_context_menu(position, false, cx);
+        // Whatever the full menu asked Windows for is not needed here.
+        self.release_shell_menu();
+        menu.shell_session = None;
+        menu.shell_request = None;
+        menu.whole_request = None;
+        menu.shell_slot = None;
+        menu.send_to = None;
+        menu.left_filling.clear();
+        menu.source.clear();
+        menu.expanded = false;
+        menu.inline_len = 0;
+        menu.loading_rows = 0;
+        menu.entries = entries;
+        menu.open.clear();
+        menu.highlighted = None;
+        menu.action = 0;
+        self.show_menu(menu, window, cx);
+    }
+
     /// The menu for the selected items (or the folder background), with its Windows menu and
     /// pinned commands' sources asked for.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the menu's pieces gathered in one place before searching fills them"
+    )]
     fn make_context_menu(
         &mut self,
         position: Point<Pixels>,
@@ -308,6 +368,38 @@ impl Explorer {
             net_search,
             new_list.as_ref(),
         );
+        // The user's own commands (`commands.json`), after the built-in ones. An archive's
+        // virtual paths aren't real files, so they get none.
+        if self.archive.is_none() {
+            let current = self
+                .current_path()
+                .map(|path| vec![(path.to_path_buf(), true)]);
+            let command_targets: &[(PathBuf, bool)] = if targets.is_empty() {
+                current.as_deref().unwrap_or(&[])
+            } else {
+                targets.as_slice()
+            };
+            let commands = crate::custom_commands::CommandStore::global(cx);
+            let matching: Vec<(usize, String)> = commands
+                .read(cx)
+                .commands()
+                .iter()
+                .enumerate()
+                .filter(|(_, command)| {
+                    !command_targets.is_empty()
+                        && command_targets
+                            .iter()
+                            .all(|(path, is_dir)| command.matches(path, *is_dir))
+                })
+                .map(|(ix, command)| (ix, command.name.clone()))
+                .collect();
+            if !matching.is_empty() {
+                entries.push(MenuEntry::Separator);
+                for (ix, name) in matching {
+                    entries.push(item(name, None, MenuCommand::Custom(ix)));
+                }
+            }
+        }
         if let Some(kept) = cloud {
             add_cloud_items(&mut entries, kept);
         }
@@ -483,6 +575,49 @@ impl Explorer {
         }
     }
 
+    /// "Checksums": copy SHA-256, SHA-1 or MD5 for the files, or check a list.
+    fn checksum_submenu() -> MenuEntry {
+        use MenuCommand as C;
+        let mut children = vec![
+            item(
+                lab("checksum_sha256", t!("menu.checksum_sha256")),
+                None,
+                C::Checksums(ChecksumAction::CopySha256),
+            ),
+            item(
+                lab("checksum_sha1", t!("menu.checksum_sha1")),
+                None,
+                C::Checksums(ChecksumAction::CopySha1),
+            ),
+            item(
+                lab("checksum_md5", t!("menu.checksum_md5")),
+                None,
+                C::Checksums(ChecksumAction::CopyMd5),
+            ),
+            MenuEntry::Separator,
+            item(
+                lab("checksum_verify", t!("menu.checksum_verify")),
+                None,
+                C::Checksums(ChecksumAction::Verify),
+            ),
+        ];
+        decorate(&mut children);
+        let label = t!("menu.checksums");
+        let access = own_access("checksums", &label, None);
+        MenuEntry::Submenu {
+            label: label.into(),
+            access,
+            enabled: true,
+            icon: None,
+            glyph: Some(Icon::FtText),
+            children,
+            shell: false,
+            lazy: None,
+            key: Some("checksums"),
+            pin: None,
+        }
+    }
+
     /// Background menu "Sort by": the Sort button's choices (#179), so Icons and Columns, which
     /// have no headers, can be sorted from here too.
     fn sort_submenu(&self) -> MenuEntry {
@@ -531,6 +666,70 @@ impl Explorer {
         }
     }
 
+    /// The menu of an archive's contents (#515): what browsing needs, and for a zip on this disk
+    /// also what changes it (paste, a new folder, rename and delete; other kinds stay read-only).
+    /// The archive itself is opened with a double-click; entries open by extracting one to the
+    /// temp folder.
+    fn archive_menu(&self, targets: &[(PathBuf, bool)]) -> Vec<MenuEntry> {
+        use MenuCommand as C;
+        let editable = self.editable_zip().is_some();
+        if targets.is_empty() {
+            let mut entries = Vec::new();
+            if editable {
+                entries.push(item(
+                    lab("new_folder", t!("menu.new_folder")),
+                    Some("Ctrl+Shift+N"),
+                    C::NewFolder,
+                ));
+                entries.push(item_if(
+                    self.can_paste_here(),
+                    lab("paste", t!("menu.paste")),
+                    Some("Ctrl+V"),
+                    C::Paste,
+                ));
+                entries.push(item(
+                    lab("find_duplicates", t!("menu.find_duplicates")),
+                    None,
+                    C::FindDuplicates,
+                ));
+                entries.push(MenuEntry::Separator);
+            }
+            entries.extend([
+                self.view_submenu(),
+                self.sort_submenu(),
+                item(lab("refresh", t!("menu.refresh")), Some("F5"), C::Refresh),
+            ]);
+            return entries;
+        }
+        let mut entries = Vec::new();
+        if targets.len() == 1 {
+            entries.push(item(lab("open", t!("menu.open")), Some("Enter"), C::Open));
+        }
+        entries.push(item(lab("copy", t!("menu.copy")), Some("Ctrl+C"), C::Copy));
+        entries.push(item(lab("cut", t!("menu.cut")), Some("Ctrl+X"), C::Cut));
+        if editable {
+            entries.push(MenuEntry::Separator);
+            if targets.len() == 1 {
+                entries.push(item(
+                    lab("rename", t!("menu.rename")),
+                    Some("F2"),
+                    C::Rename,
+                ));
+            }
+            entries.push(item(
+                lab("delete", t!("menu.delete")),
+                Some("Del"),
+                C::Delete,
+            ));
+        }
+        entries.push(item(
+            lab("copy_path", t!("menu.copy_path")),
+            None,
+            C::CopyPath,
+        ));
+        entries
+    }
+
     #[expect(
         clippy::too_many_lines,
         reason = "One section per menu kind (background, single, multi), listed top to bottom as on screen"
@@ -545,6 +744,9 @@ impl Explorer {
         new_list: Option<&NewList>,
     ) -> Vec<MenuEntry> {
         use MenuCommand as C;
+        if self.archive.is_some() {
+            return self.archive_menu(targets);
+        }
         if targets.is_empty() {
             // Folder, Shortcut and the file types programs register, as in File Explorer (#735).
             let none = NewList::default();
@@ -662,6 +864,14 @@ impl Explorer {
                 lab("terminal", t!("menu.open_terminal")),
                 None,
                 C::OpenTerminal,
+            ));
+        }
+        if single && *is_dir && is_phone(path) {
+            entries.push(MenuEntry::Separator);
+            entries.push(item(
+                lab("import_photos", t!("menu.import_photos")),
+                None,
+                C::ImportPhotos,
             ));
         }
         let name = path
@@ -818,6 +1028,21 @@ impl Explorer {
                 C::CopyRelativePath,
             ));
         }
+        if targets.iter().all(|(_, is_dir)| !*is_dir) {
+            entries.push(Self::checksum_submenu());
+        }
+        entries.push(item(
+            lab("tags", t!("menu.tags")),
+            Some("Alt+T"),
+            C::EditTags,
+        ));
+        if !self.search.mode {
+            entries.push(item(
+                lab("batch_rename", t!("menu.batch_rename")),
+                None,
+                C::BatchRename,
+            ));
+        }
         // A folder's "New folder…" is a button here too, a click away (#190); the keyboard has it
         // in "New".
         let new_folder = new_in.then(|| {
@@ -841,24 +1066,24 @@ impl Explorer {
             MenuEntry::Separator,
             more_options(),
             MenuEntry::Separator,
-            MenuEntry::Actions(
-                new_folder
-                    .into_iter()
-                    .chain([
-                        action(lab("cut", t!("menu.cut")), C::Cut, true),
-                        action(lab("copy", t!("menu.copy")), C::Copy, true),
-                        // Works on multiple items too: renames all selected to "name (1)",
-                        // "name (2)", ...
-                        action(
-                            lab("rename", t!("menu.rename")),
-                            C::Rename,
-                            !self.search.mode,
-                        ),
-                        action(lab("delete", t!("menu.delete")), C::Delete, true),
-                    ])
-                    .collect(),
-            ),
         ]);
+        entries.push(MenuEntry::Actions(
+            new_folder
+                .into_iter()
+                .chain([
+                    action(lab("cut", t!("menu.cut")), C::Cut, true),
+                    action(lab("copy", t!("menu.copy")), C::Copy, true),
+                    // Works on multiple items too: renames all selected to "name (1)",
+                    // "name (2)", ...
+                    action(
+                        lab("rename", t!("menu.rename")),
+                        C::Rename,
+                        !self.search.mode,
+                    ),
+                    action(lab("delete", t!("menu.delete")), C::Delete, true),
+                ])
+                .collect(),
+        ));
         entries
     }
 
@@ -1260,6 +1485,11 @@ fn pin_label(pinned: bool) -> Label {
     } else {
         lab("fav_add", t!("sidebar.add_favorite"))
     }
+}
+
+/// A folder on an MTP phone (its photos can be imported).
+fn is_phone(path: &std::path::Path) -> bool {
+    arke_core::remote::RemoteUrl::from_path(path).is_some_and(|url| url.scheme.is_mtp())
 }
 
 /// Images usable as a background (formats gpui can draw).

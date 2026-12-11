@@ -59,17 +59,21 @@ mod api_host;
 mod app_windows;
 mod archive_password;
 mod assets;
+mod batch_rename;
 mod bench;
 mod bench_index;
 mod bench_list;
 mod brand;
 mod build_info;
 mod caption;
+mod checksums;
 mod child_hosts;
 mod cli;
 mod cloud_places;
 mod commands;
 mod crashlog;
+mod custom_commands;
+mod duplicates;
 mod explorer;
 mod external;
 mod finish_first;
@@ -96,6 +100,7 @@ mod op_queue;
 mod open_request;
 mod page_filter;
 mod palette;
+mod phone_import;
 // Where Arke keeps its files; part of the platform layer (`platform/src/paths.rs`)
 use platform::paths;
 mod place_names;
@@ -118,6 +123,7 @@ mod shell;
 #[cfg(windows)]
 mod shell_host;
 mod spring;
+mod tags;
 mod texts;
 #[cfg(windows)]
 mod thumb_host;
@@ -161,9 +167,9 @@ use crate::child_hosts::{prewarm_shell_host, run_shell_host, run_thumb_host, run
 use crate::cli::{Args, BenchArg, edit_label, parse_args, text_args};
 use crate::explorer::Services;
 use crate::follow_settings::{
-    follow_autostart_setting, follow_drive_removals, follow_jump_list, follow_language_setting,
-    follow_pin_identity, follow_start_menu_setting, follow_takeover_setting, follow_update_route,
-    follow_win_e_hook, start_type_names,
+    follow_autostart_setting, follow_drive_removals, follow_icon_style_setting, follow_jump_list,
+    follow_language_setting, follow_pin_identity, follow_start_menu_setting,
+    follow_takeover_setting, follow_update_route, follow_win_e_hook, start_type_names,
 };
 use crate::instance::{OpenRequest, Page, Request};
 use crate::open_request::{
@@ -482,6 +488,24 @@ fn app_main(mut args: Args) {
             },
             cx,
         );
+        // The user's own context-menu commands, from commands.json
+        custom_commands::CommandStore::init(
+            if bench.is_some() {
+                None
+            } else {
+                custom_commands::default_path()
+            },
+            cx,
+        );
+        // The user's tags, from tags.json next to the settings
+        tags::TagStore::init(
+            if bench.is_some() {
+                None
+            } else {
+                tags::default_path()
+            },
+            cx,
+        );
         // What the user opens, for ranking "This PC" results; benchmarks keep it in memory only
         search_history::SearchHistory::init(
             if bench.is_some() {
@@ -510,6 +534,7 @@ fn app_main(mut args: Args) {
             cx,
         );
         follow_language_setting(&store, cx);
+        follow_icon_style_setting(&store, cx);
         follow_update_route(&store, cx);
         let remotes = remote_shell::start(&store, cx);
         let services = Services {

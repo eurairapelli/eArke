@@ -98,6 +98,82 @@ fn count(rows: &[String], label: &str) -> usize {
     rows.iter().filter(|r| *r == label).count()
 }
 
+/// Commands from `commands.json` follow the item's kind and extension, and the folder's own menu
+/// gets the folder commands.
+#[gpui::test]
+#[expect(
+    clippy::redundant_closure_for_method_calls,
+    reason = "the menu type is private to the explorer module"
+)]
+fn custom_commands_follow_scope_and_extensions(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(
+        r"C:\c",
+        vec![file("a.txt", 1), file("b.png", 1), dir("folder")],
+    );
+    let (view, cx) = setup(cx, fs, Arc::default(), r"C:\c");
+    wait_until(cx, &view, "load", loaded(r"C:\c"));
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("commands.json");
+    std::fs::write(
+        &path,
+        br#"{"commands": [
+            {"name": "Text tool", "program": "tool.exe", "extensions": ["txt"], "scope": "files"},
+            {"name": "Folder tool", "program": "tool.exe", "scope": "folders"}
+        ]}"#,
+    )
+    .unwrap();
+    cx.update(|_, cx| {
+        crate::custom_commands::CommandStore::init(Some(path), cx);
+    });
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    assert!(
+        cx.debug_bounds("custom-commands").is_some(),
+        "the pane bar gets the custom commands button"
+    );
+    let labels = |cx: &mut VisualTestContext| {
+        view.update(cx, |v, _| {
+            v.context_menu
+                .open
+                .as_ref()
+                .map_or_default(|menu| menu.labels())
+        })
+    };
+    let row = |cx: &mut VisualTestContext, name: &str| {
+        view.update(cx, |v, _| {
+            v.view()
+                .and_then(|entries| entries.iter().position(|entry| &*entry.name == name))
+        })
+    };
+
+    let text = row(cx, "a.txt");
+    right_click(&view, cx, text);
+    let rows = labels(cx);
+    assert!(rows.iter().any(|r| r == "Text tool"), "{rows:?}");
+    assert!(!rows.iter().any(|r| r == "Folder tool"), "{rows:?}");
+    cx.simulate_keystrokes("escape");
+
+    let picture = row(cx, "b.png");
+    right_click(&view, cx, picture);
+    let rows = labels(cx);
+    assert!(!rows.iter().any(|r| r.starts_with("Text tool")), "{rows:?}");
+    assert!(!rows.iter().any(|r| r == "Folder tool"), "{rows:?}");
+    cx.simulate_keystrokes("escape");
+
+    let folder = row(cx, "folder");
+    right_click(&view, cx, folder);
+    let rows = labels(cx);
+    assert!(rows.iter().any(|r| r == "Folder tool"), "{rows:?}");
+    assert!(!rows.iter().any(|r| r == "Text tool"), "{rows:?}");
+    cx.simulate_keystrokes("escape");
+
+    // The folder's background menu runs its folder commands too.
+    right_click(&view, cx, None);
+    let rows = labels(cx);
+    assert!(rows.iter().any(|r| r == "Folder tool"), "{rows:?}");
+}
+
 /// #702, #735: under "More options", Windows' Open in Terminal goes from a folder's menu (Arke
 /// has its own), also when it comes as a packaged command read on its own (#809), and so does
 /// Windows' "New". Windows' "Open with" goes from a file's menu, which has Arke's "Open with"
